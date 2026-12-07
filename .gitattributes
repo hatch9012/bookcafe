@@ -1,0 +1,3 @@
+*.pdf binary
+docs/bookcafe_*_v*.md -text
+docs/03_ai_conversation_engine_v0.1.md -text

@@ -1,19 +1,19 @@
-# AI 북카페
+# 마음의 서재 · AI 북카페
 
-React, TypeScript, Vite 기반 모바일 웹. Node 22.12 이상에서 `npm ci`, `npm run dev` 순으로 실행한다. 개발 경로는 `/bookcafe/site/`다. 대화와 산문은 검수용 로컬 콘텐츠이며 글과 모션 설정은 브라우저에 저장한다.
+React, TypeScript, Vite 기반 모바일 웹 체험판 v0.2.0. 기획 원본과 기능별 구현 범위는 [docs](docs/README.md)에 정리했다.
 
-## 구성과 원화 인계
+## 실행과 배포
 
-- `client/src/features`에는 콘텐츠와 저장소 어댑터가 있다. 향후 회원·AI API·결제는 기능별 모듈로 추가할 수 있다.
-- `client/src/scene`은 합성·모션·카메라, `client/src/ui.css`는 조작 화면 스타일이다. 승인된 04번 젊은 남성 홈 UI를 1024×1536 원본 좌표로 나눈 무손실 WebP 네 장으로 표시한다. 버튼 위에 같은 위치의 실제 링크를 배치했다. 원본 PNG는 design/assets/references에 있다. tools/prepare_art.py는 Pillow로 배포 이미지를 다시 만든다.
-- `client/public/cafe.json`에서 현재 테마를 지정하고 테마의 host 경로로 주인을 선택한다. 새 테마 또는 주인은 폴더를 추가한 뒤 설정을 바꾼다.
-- 승인본은 합성된 한 장이다. 기본 테마는 WebGL로 눈꺼풀·입꼬리·상체 주변의 픽셀만 변형하고, CSS로 조명·빗줄기·수증기와 카메라를 움직인다. WebGL이 없으면 원화를 유지한다. 고급 동작용 분리 리소스를 받으면 같은 렌더러의 파츠 경로를 사용할 수 있다.
-- 분리 리소스를 사용하는 테마에서는 배경은 인물 없는 원화, 창밖 풍경, 조명, 전경(커피잔 포함)을 분리한다. 주인은 기본 몸·얼굴, 감은 눈 패치, 미소 패치, 팔을 분리한다. 움직이는 팔과 창밖 풍경 뒤쪽에는 가려진 배경도 채워져 있어야 한다. 눈·미소 패치는 기존 표정을 덮도록 피부를 포함한다.
-- 투명 PNG/WebP 레이어를 동일한 원본 캔버스와 좌표로 내보내고 각 JSON의 null 자리에 파일명을 넣는다. size는 원본 폭·높이, cup·hostFocus·shelfFocus·armPivot은 캔버스 왼쪽 위를 원점으로 한 백분율 좌표다. portrait는 크롭된 장면 내부 픽셀 좌표로 눈과 얼굴 변형 위치를 설정한다.
-- 다른 테마 후보 07–14는 선택하지 않았다. 팔을 드는 인사나 독립된 얼굴 교체를 제작하려면 승인된 인물 없는 배경, 팔 뒤 복원된 몸, 감은 눈 및 인사 표정 원화가 추가로 필요하다.
+Node 22.12 이상에서 `npm ci`, `npm run dev` 순으로 실행한다. 개발 주소는 Vite가 출력하는 호스트의 `/bookcafe/site/`다. `npm run build`는 타입 검사 후 site/와 루트 index.html을 생성한다. 소스와 정적 빌드를 함께 커밋하면 GitHub Pages가 main 루트에서 제공한다. 공유 URL은 해시 라우트를 사용한다. [테스트 서비스](https://hatch9012.github.io/bookcafe/)
 
-## 검수 및 배포
+## 구성
 
-`npm run build`가 타입 검사 후 site/와 루트 index.html을 생성한다. GitHub Pages에서 main 루트를 정적 배포할 수 있도록 생성물도 함께 커밋한다. 해시 주소를 사용하므로 독서 화면을 새로 고쳐도 서버 재작성 규칙이 필요 없다.
+- client/src/domain은 기능·카페·원화 ID, 대화 정책·버전, 모의 세션·서재·체험 계정과 이벤트를 관리한다.
+- client/src/features는 카페 선택, 입장, 대화, 원고 편집, 책장과 독서를 연결한다. 합성 Test Lab은 개발 서버의 #lab에서만 열린다.
+- client/public/catalog는 전달받은 원화의 비율을 보존해 내보낸 모바일 WebP다. 기존 Phase 1 분리 레이어 렌더러와 디자인 원본은 scene/과 design/에 있다.
+- 이전 #read/0, #read/1과 기기에 저장한 메모·모션 설정을 이어 쓴다.
+- 체험 프로필은 기기별 식별자와 탭별 입장 상태를 쓴다. 대화는 탭 메모리, 초안과 책 및 방명록은 로컬 저장소에 남는다. 실제 개인정보나 이용자 사연을 입력하는 운영 환경으로 사용할 수 없다.
 
-`npx playwright install chromium webkit` 후 `npm run test:mobile`로 작은 세로 화면, iPhone WebKit, Android Chromium 에뮬레이션에서 빌드 결과를 검사한다. CAFE_URL 환경 변수로 공개 배포본도 같은 검사를 할 수 있다. 프레임 간격은 실행 환경 및 원화 유무에 영향을 받는다. 실기기에서는 주소창 높이 변화, 키보드, 홈 인디케이터, 연속 대화·독서 이동, 눈·팔·수증기 겹침과 프레임 시간을 별도 확인한다.
+## 검수
+
+`npx playwright install chromium webkit` 후 `npm run build`, `npm run test:mobile`로 빌드 결과를 검사한다. CAFE_URL로 공개 주소를 지정하면 같은 회귀 검사를 배포본에서 실행한다. 화면 캡처는 test-results/에 생성된다. localStorage를 조작하는 테스트는 전용 브라우저 컨텍스트에서 합성 데이터만 사용한다. 개별 도메인 검사는 공개 주소와 관계없이 로컬 소스를 검증한다.
