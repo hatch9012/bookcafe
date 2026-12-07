@@ -1,6 +1,6 @@
 # 마음의 서재 · AI 북카페
 
-React, TypeScript, Vite 기반 모바일 웹 체험판 v0.2.1. 기획 원본과 기능별 구현 범위는 [docs](docs/README.md)에 정리했다.
+React, TypeScript, Vite 기반 모바일 웹 체험판 v0.3.0. 기획 원본과 기능별 구현 범위는 [docs](docs/README.md)에 정리했다.
 
 ## 실행과 배포
 
@@ -19,3 +19,5 @@ Node 22.12 이상에서 `npm ci`, `npm run dev` 순으로 실행한다. 개발 �
 `npx playwright install chromium webkit` 후 `npm run build`, `npm run test:mobile`로 빌드 결과를 검사한다. CAFE_URL로 공개 주소를 지정하면 같은 회귀 검사를 배포본에서 실행한다. 화면 캡처는 test-results/에 생성된다. localStorage를 조작하는 테스트는 전용 브라우저 컨텍스트에서 합성 데이터만 사용한다. 개별 도메인 검사는 공개 주소와 관계없이 로컬 소스를 검증한다.
 
 [대화 엔진의 항목별 구현 현황 및 다중 턴 검수](docs/qa/v0.2.1/dialogue-audit.md)
+
+[실모델 검수실·비용 정책·운영원가 산정](docs/qa/v0.3.0/README.md)

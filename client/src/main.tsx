@@ -17,6 +17,8 @@ import { CafeImage } from './features/CafeImage'
 import { Chat } from './features/Chat'
 import { Editor, Reader, Shelf, Stories } from './features/Books'
 import './service.css'
+import {operator} from './features/labAdapter'
+const Live=import.meta.env.DEV?lazy(()=>import('./features/LiveChat').then(m=>({default:m.LiveChat}))):null
 const Lab = import.meta.env.DEV ? lazy(() => import('./features/Lab')) : null
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -149,7 +151,7 @@ function App() {
         </div>
       </main>
     )
-  else if (page === 'talk') content = <Chat cafe={cafe} />
+  else if (page === 'talk') content = Live&&operator.model?<Suspense fallback={'준비 중…'}><Live cafe={cafe}/></Suspense>:<Chat cafe={cafe} />
   else if (page === 'shelf') content = <Shelf />
   else if (page === 'story') content = <Stories />
   else if (page === 'shared' || page === 'read')
@@ -186,7 +188,7 @@ function App() {
         <a href="#entry">다른 카페 고르기</a>
         <button
           onClick={() => {
-            forget(user!.id)
+            forget(user!.id);operator.token='';operator.model=''
             signOut()
             nav('entry')
           }}

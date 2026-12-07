@@ -1,0 +1,291 @@
+import { randomUUID, createHash, timingSafeEqual } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { ledger } from './ledger.mjs'
+import {
+  models,
+  characters,
+  purposes,
+  requestFor,
+  reserveCost,
+  usageCost,
+  decode,
+  versions,
+  openAIAdapter,
+} from './provider.mjs'
+import { validatePlan } from './approval.mjs'
+export function engine({
+  accounting,
+  adapter = openAIAdapter,
+  key,
+  plan,
+  replayOnly = false,
+}) {
+  if (!validatePlan(plan)) throw Error('승인 계획 오류')
+  const approvedModels = plan.models,
+    approvedPurposes = plan.purposes,
+    stageLimit = Math.floor(plan.usd * 1e6)
+  const sessions = new Map(),
+    quotes = new Map()
+  function prepare(actor, r) {
+    if (
+      r.synthetic !== true ||
+      !plan.cases.includes(r.scenario) ||
+      !approvedModels.includes(r.model) ||
+      !Object.hasOwn(models, r.model) ||
+      !characters.includes(r.character) ||
+      !approvedPurposes.includes(r.purpose) ||
+      !Object.hasOwn(purposes, r.purpose) ||
+      typeof r.input !== 'string' ||
+      !r.input.trim() ||
+      r.input.length > 4000 ||
+      !/^[-\w]{1,80}$/.test(r.session) ||
+      typeof r.cards !== 'boolean' ||
+      typeof r.requestId !== 'string' ||
+      !/^[-\w]{1,80}$/.test(r.requestId)
+    )
+      throw Error('모델·목적·세션·입력을 확인하세요.')
+    const sk = [actor, r.model, r.character, r.session].join('/')
+    const now = Date.now()
+    for (const [id, q] of quotes) if (now > q.expires) quotes.delete(id)
+    for (const [id, s] of sessions)
+      if (now - s.updated > 30 * 60 * 1000) sessions.delete(id)
+    if (quotes.size > 200 || sessions.size > 200)
+      throw Error('검수 세션 한도에 도달했습니다.')
+    const state = sessions.get(sk) ?? {
+      revision: 0,
+      memory: '',
+      recent: [],
+      updated: now,
+    }
+    const payload = requestFor(r, state)
+    payload.max_output_tokens = Math.min(
+      payload.max_output_tokens,
+      plan.outputTokens,
+    )
+    if (Buffer.byteLength(JSON.stringify(payload)) + 1024 > plan.inputTokens)
+      throw Error('승인 입력 한도 초과')
+    const fp = createHash('sha256')
+      .update(
+        JSON.stringify([versions, r.character, r.purpose, r.scenario, payload]),
+      )
+      .digest('hex')
+    const cached = accounting.read(actor, fp),
+      amount = cached ? 0 : reserveCost(payload)
+    if (replayOnly && !cached) throw Error('저장된 응답이 없습니다.')
+    const remaining = accounting.limits(actor, plan.id, stageLimit).remaining
+    const quote = randomUUID()
+    if (amount && amount >= remaining)
+      throw Error('호출 전 예상 상한이 잔여 예산보다 큽니다.')
+    quotes.set(quote, {
+      actor,
+      r,
+      sk,
+      payload,
+      fp,
+      revision: state.revision,
+      amount,
+      expires: now + 60000,
+    })
+    return {
+      quote,
+      maxUsd: amount / 1e6,
+      reused: Boolean(cached),
+      remainingUsd: remaining / 1e6,
+    }
+  }
+  async function execute(actor, qid) {
+    const q = quotes.get(qid)
+    if (!q || q.actor !== actor || q.expires < Date.now())
+      throw Error('견적이 만료됐습니다.')
+    quotes.delete(qid)
+    const old = sessions.get(q.sk)
+    if ((old?.revision ?? 0) !== q.revision)
+      throw Error('맥락이 바뀌었습니다. 견적을 갱신하세요.')
+    const callId = createHash('sha256')
+      .update(actor + '/' + q.r.model + '/' + q.r.requestId)
+      .digest('hex')
+    const prior = accounting.read(actor, q.fp)
+    function advance(reply) {
+      sessions.set(q.sk, {
+        revision: q.revision + 1,
+        updated: Date.now(),
+        memory: reply.memory,
+        recent: [
+          ...(old?.recent ?? []),
+          { user: q.r.input.slice(0, 700), host: reply.message.slice(0, 700) },
+        ].slice(-4),
+      })
+    }
+    if (prior) {
+      advance(prior)
+      const { memory, ...result } = prior
+      return {
+        ...result,
+        provider: 'replay',
+        originalUsage: result.usage,
+        usage: { ...result.usage, usd: 0, hold: 0 },
+        elapsed: 0,
+      }
+    }
+    if (replayOnly) throw Error('저장된 응답이 없습니다.')
+    accounting.reserve(
+      callId,
+      actor,
+      q.r.model,
+      q.r.purpose,
+      q.amount,
+      plan.callsPerModel,
+      plan.id,
+      stageLimit,
+      plan.calls,
+    )
+    const begin = performance.now()
+    try {
+      const raw = await adapter.generate(q.payload, key)
+      const usage = usageCost(q.r.model, raw.usage),
+        elapsed = Math.round(performance.now() - begin)
+      accounting.settle(callId, usage, elapsed)
+      const reply = decode(raw, q.r)
+      const receipt = {
+        ...reply,
+        usage,
+        elapsed,
+        model: q.r.model,
+        versions,
+        provider: 'openai',
+        fingerprint: q.fp,
+      }
+      accounting.archive(actor, q.fp, receipt, raw)
+      advance(receipt)
+      const { memory, ...result } = receipt
+      return result
+    } catch (e) {
+      accounting.uncertain(callId)
+      throw e
+    }
+  }
+  return { prepare, execute }
+}
+function money(value) {
+  const n = Number(value || 0)
+  return Number.isFinite(n) && n > 0 ? Math.floor(n * 1e6) : 0
+}
+export function labPlugin() {
+  return {
+    name: 'bookcafe-private-dialogue',
+    apply: 'serve',
+    configureServer(server) {
+      const env = process.env,
+        globalLimit = money(env.BOOKCAFE_BUDGET_USD),
+        userLimit = money(env.BOOKCAFE_USER_BUDGET_USD)
+      const operators = JSON.parse(env.BOOKCAFE_LAB_USERS || '{}')
+      let plan
+      try {
+        plan = JSON.parse(env.BOOKCAFE_STAGE_PLAN || 'null')
+      } catch {
+        plan = null
+      }
+      const replayOnly = env.BOOKCAFE_REPLAY_ONLY === 'yes'
+      const approvedModels = validatePlan(plan) ? plan.models : []
+      const ready = Boolean(
+        (replayOnly ||
+          (!env.CI &&
+            env.NODE_ENV !== 'test' &&
+            env.OPENAI_API_KEY &&
+            env.BOOKCAFE_PAID_APPROVED === 'yes')) &&
+          globalLimit &&
+          userLimit &&
+          Object.entries(operators).some(
+            ([id, t]) => id && typeof t === 'string' && t.length >= 32,
+          ) &&
+          approvedModels.length,
+      )
+      let service
+      if (ready) {
+        const dir = join(homedir(), '.bookcafe-private')
+        mkdirSync(dir, { recursive: true, mode: 0o700 })
+        const accounting = ledger(
+          join(dir, 'usage-v03.sqlite'),
+          globalLimit,
+          userLimit,
+        )
+        service = engine({
+          accounting,
+          key: env.OPENAI_API_KEY,
+          plan,
+          replayOnly,
+        })
+        server.httpServer?.once('close', () => accounting.close())
+      }
+      server.middlewares.use('/api/dialogue', async (req, res) => {
+        res.setHeader('content-type', 'application/json; charset=utf-8')
+        res.setHeader('cache-control', 'no-store')
+        const send = (status, value) => {
+          res.statusCode = status
+          res.end(JSON.stringify(value))
+        }
+        try {
+          if (
+            !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(
+              req.socket.remoteAddress,
+            ) ||
+            !/^((localhost|127\.0\.0\.1)|\[::1\])(:\d+)?$/.test(
+              req.headers.host || '',
+            )
+          )
+            return send(403, { error: '로컬 전용' })
+          if (req.method === 'GET' && req.url === '/status')
+            return send(200, { enabled: ready, models: approvedModels })
+          if (
+            req.method !== 'POST' ||
+            req.headers.origin !== 'http://' + req.headers.host ||
+            !req.headers['content-type']?.startsWith('application/json')
+          )
+            return send(403, { error: '동일 출처 로컬 요청만 허용합니다.' })
+          if (!service)
+            return send(403, {
+              error: '서버 키와 유료 호출 승인이 필요합니다.',
+            })
+          const secret = (req.headers.authorization || '').replace(
+            /^Bearer /,
+            '',
+          )
+          const digest = (s) => createHash('sha256').update(s).digest()
+          const actor = Object.entries(operators).find(
+            ([id, t]) =>
+              id &&
+              typeof t === 'string' &&
+              t.length >= 32 &&
+              timingSafeEqual(digest(t), digest(secret)),
+          )?.[0]
+          if (!actor) return send(403, { error: '검수자 인증 실패' })
+          const chunks = []
+          let size = 0
+          for await (const chunk of req) {
+            size += chunk.length
+            if (size > 24000) return send(413, { error: '입력이 너무 깁니다.' })
+            chunks.push(chunk)
+          }
+          const data = JSON.parse(Buffer.concat(chunks).toString())
+          if (req.url === '/quote')
+            return send(200, service.prepare(actor, data))
+          if (req.url === '/run')
+            return send(200, await service.execute(actor, data.quote))
+          send(404, { error: '지원하지 않는 경로' })
+        } catch (e) {
+          const known =
+            /예산|견적|한도|진행 중|이미 처리|공급자 응답|맥락|모델·목적/.test(
+              e.message,
+            )
+          send(400, {
+            error: known
+              ? e.message
+              : '요청을 완료하지 못했습니다. 사용량 확인 전 자동 재전송하지 않습니다.',
+          })
+        }
+      })
+    },
+  }
+}

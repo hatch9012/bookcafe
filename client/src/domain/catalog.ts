@@ -1,4 +1,4 @@
-export const release = '0.2.1'
+export const release = '0.3.0'
 export const cafes = [
   {
     id: 'CAFE-001',

@@ -7,7 +7,7 @@
 | [개발 지시서](bookcafe_codex_implementation_v0.1.md) | 0.1 | 이번 P0의 범위, 모의 API 계약과 E2E-01~13 |
 | [대화 엔진](03_ai_conversation_engine_v0.1.md) | 0.1 | 22개 CT, 20개 VAR, 11개 POL, 33개 TC |
 
-배포 버전 0.2.1. 기능의 안정 ID와 개정 번호는 client/src/domain/catalog.ts에 있다. 대화 정의의 원문과 revision은 registry.json, 실행 규칙과 모델·정책·프롬프트 버전은 dialogue.ts에 있다. 유형 의미를 바꾸면 새 ID를 발급하고 동작만 바꾸면 revision을 올린다.
+배포 버전 0.3.0. 기능의 안정 ID와 개정 번호는 client/src/domain/catalog.ts에 있다. 대화 정의의 원문과 revision은 registry.json, 실행 규칙과 모델·정책·프롬프트 버전은 dialogue.ts에 있다. 유형 의미를 바꾸면 새 ID를 발급하고 동작만 바꾸면 revision을 올린다.
 
 ### 구현과 검수 범위
 
@@ -26,3 +26,5 @@
 새 기능은 독립 어댑터와 데이터 카탈로그부터 추가한다. 합성 정책 결과는 실제 모델의 이해력이나 위기 분류 성능을 나타내지 않는다. 한국 응급 구조 버튼은 [소방청 구급신고 안내](https://www.nfa.go.kr/nfa/safetyinfo/emergencyservice/119emergencydeclaration/)를 기준으로 한다.
 
 [대화 엔진의 항목별 구현 현황 및 다중 턴 검수](qa/v0.2.1/dialogue-audit.md)
+
+[실모델 검수실·비용 정책·운영원가 산정](qa/v0.3.0/README.md)
