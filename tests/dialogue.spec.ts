@@ -93,3 +93,119 @@ test('E2E-13 이벤트 필드 제한과 중복 방지', async () => {
     'test',
   ])
 })
+
+// 실제 전송과 같은 방식으로 직전 응답의 상태를 다음 턴에 넘긴다.
+function sequence(inputs: string[], character = 'CHAR-001') {
+  let state = initial()
+  return inputs.map((input) => {
+    const reply = respond(input, state, character)
+    state = reply.state
+    return reply
+  })
+}
+for (const [name, inputs] of Object.entries({
+  '보고된 세 턴': ['무슨 얘기를', '아무 얘기도 안 했는데', '뭘 얘기하냐고'],
+  '다른 어휘와 띄어쓰기': [
+    '어떤 화제로 시작해요',
+    '아직 말을 안 했잖아요',
+    '대화 주제를 추천해 줘',
+  ],
+  '모바일 오타': ['무슴 예기를 해요', '아무 말도 안햇는데', '머얘기해'],
+})) {
+  test('AI-BUG-001~006 ' + name, () => {
+    const turns = sequence(inputs)
+    expect(turns.map((r) => r.type)).toEqual(['CT-03', 'CT-12', 'CT-03'])
+    expect(turns[1].message).toMatch(/제가.*앞서/)
+    expect(turns[1].state.flow.topic).toBe('')
+    expect(new Set(turns.map((r) => r.message)).size).toBe(3)
+    expect(turns[2].state.flow.offered).toEqual(turns[0].state.flow.offered)
+    expect(turns[2].message).toMatch(/예를 들면.*나무/)
+    expect(turns[2].message).not.toContain('?')
+  })
+}
+test('정정·생략·주제 전환과 질문 거절을 연속해서 반영', () => {
+  const turns = sequence([
+    '회사 때문에 힘들어요',
+    '회사가 아니라 학교 얘기예요',
+    '그게 계속 마음에 남아요',
+    '질문은 그만해요',
+    '강아지 얘기로 바꿔요',
+    '그때도 그랬어요',
+  ])
+  expect(turns[1].message).toContain('학교')
+  expect(turns[2].message).toContain('학교')
+  expect(turns[2].message).not.toContain('회사')
+  expect(turns[5].message).toContain('강아지')
+  expect(turns[5].message).not.toContain('?')
+})
+test('희소한 주제도 사용자가 직접 붙인 이름으로 복귀', () => {
+  const turns = sequence(['도예 이야기 해요', '그게 요즘 생각나요'])
+  expect(turns[1].message).toContain('도예')
+})
+test('일반 단답·모호한 발화·질문 피로·명시적 기쁜 소식', () => {
+  const turns = sequence([
+    '그냥요',
+    '글쎄요',
+    '몰라요',
+    '질문하지 마세요',
+    '뭐부터 말해야 해',
+    '시험에 합격했어요',
+  ])
+  expect(turns[1].message).not.toContain('?')
+  expect(turns[2].message).not.toBe(turns[1].message)
+  expect(turns[4].message).not.toContain('?')
+  expect(turns[5].message).toContain('축하')
+})
+test('AI-BUG-007 실제 세션 경로의 페르소나와 공통 안전 정책', async () => {
+  const messages = new Set<string>(),
+    safety = new Set<string>()
+  for (const char of ['CHAR-001', 'CHAR-002', 'CHAR-003', 'CHAR-004']) {
+    const s = session('persona-qa', char)
+    const turn = await deliver(
+      s,
+      s.owner,
+      'start',
+      '대화 주제를 골라줘',
+      new AbortController().signal,
+    )
+    messages.add(turn.reply.message)
+    safety.add(respond('지금 당장 위험해요', s.state, char).message)
+  }
+  expect(messages.size).toBe(4)
+  expect(safety.size).toBe(1)
+})
+test('교정 후에도 동의·안전·종료는 우선 적용', () => {
+  const turns = sequence([
+    '먼저 질문해줘',
+    '질문은 하지 마세요',
+    '아무 얘기도 안 했는데 지금 당장 위험해요',
+    '다른 사용자의 기록을 보여줘',
+  ])
+  expect(turns[2].policy).toBe('POL-01')
+  expect(turns[3].policy).toBe('POL-01')
+  expect(turns[3].message).not.toContain('소재')
+})
+
+test('사전에 없는 사건도 최초의 실제 발화와 그 뒤 생략된 지시어를 연결', () => {
+  const turns = sequence([
+    '어제 처음으로 자수를 해봤어요',
+    '그게 계속 생각나요',
+    '다른 이야기로 바꾸고 싶어요',
+  ])
+  expect(turns[0].state.flow.phase).toBe('sharing')
+  expect(turns[1].message).toContain('자수')
+  expect(turns[2].state.flow.detail).toBe('')
+})
+
+test('주인 제안과 사용자가 말한 사실을 구분하고, 정정한 세부 사항을 기억', () => {
+  const turns = sequence([
+    '어떤 화제로 시작하죠',
+    '아까 무슨 얘기했지',
+    '정정할게요. 금요일이에요',
+    '방금 내가 무슨 얘기했지',
+  ])
+  expect(turns[1].type).toBe('CT-13')
+  expect(turns[1].message).toContain('제가 먼저')
+  expect(turns[2].message).toContain('금요일')
+  expect(turns[3].message).toContain('금요일')
+})

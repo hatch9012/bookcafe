@@ -1,7 +1,7 @@
 [
  {
   "id": "CT-01",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "첫인사",
    "첫 인사/방문",
@@ -11,7 +11,7 @@
  },
  {
   "id": "CT-02",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "단답",
    "맥락 부족, 짧은 답",
@@ -21,7 +21,7 @@
  },
  {
   "id": "CT-03",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "이야기 시작 어려움",
    "무엇을 말할지 모름",
@@ -31,7 +31,7 @@
  },
  {
   "id": "CT-04",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "직접 고민 공유",
    "처음부터 사건/감정 표현",
@@ -101,7 +101,7 @@
  },
  {
   "id": "CT-11",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "주제 전환",
    "새 주제 또는 기존 주제 중단 요청",
@@ -111,7 +111,7 @@
  },
  {
   "id": "CT-12",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "답변 불만/정정",
    "이해하지 못했다는 지적",
@@ -121,7 +121,7 @@
  },
  {
   "id": "CT-13",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "기억 참조",
    "이전 대화 언급",
@@ -221,7 +221,7 @@
  },
  {
   "id": "VAR-01",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "conversation_phase",
    "greeting, smalltalk, sharing, deep, closing",
@@ -257,7 +257,7 @@
  },
  {
   "id": "VAR-05",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "topic",
    "경제, 직장, 가족, 관계, 건강, 기타 등 복수 태그",
@@ -266,7 +266,7 @@
  },
  {
   "id": "VAR-06",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "topic_context",
    "사건 요약과 근거 메시지 ID",
@@ -311,7 +311,7 @@
  },
  {
   "id": "VAR-11",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "topic_changed",
    "boolean/unknown",
@@ -383,7 +383,7 @@
  },
  {
   "id": "VAR-19",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "recent_response_patterns",
    "최근 응답의 질문/공감 표현 및 전략 ID",
@@ -409,7 +409,7 @@
  },
  {
   "id": "POL-02",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "90",
    "사용자 명시적 요청 존중: 종료, 정정, 주제 전환, 경청, 질문 거부. 안전 예외만 허용."
@@ -425,7 +425,7 @@
  },
  {
   "id": "POL-04",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "70",
    "첫 방문/대화가 막힌 상황에서 적극적 대화 유도. 한 번에 한 가지 질문 권장."
@@ -433,7 +433,7 @@
  },
  {
   "id": "POL-05",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "65",
    "구체적 이야기가 시작되면 경청으로 전환. 충분히 발화할 때 질문으로 끊지 않음."
@@ -449,7 +449,7 @@
  },
  {
   "id": "POL-07",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "55",
    "연속 질문 2회 이후 질문 없는 응답 우선 검토. 반복 공감 문구 회피. 초기 가설값."
@@ -481,7 +481,7 @@
  },
  {
   "id": "POL-11",
-  "revision": 1,
+  "revision": 2,
   "definition": [
    "30",
    "캐릭터 페르소나에 맞는 말투와 길이, 모션 선택. 상위 정책 우선."

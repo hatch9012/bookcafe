@@ -1,11 +1,19 @@
+import {
+  analyse,
+  opening,
+  planTurn,
+  finish,
+  type Flow,
+} from './conversationFlow'
 import prompts from './prompts'
 export const versions = {
-  model: 'MODEL-MOCK@1',
-  policy: 'POL-BUNDLE@1',
-  prompt: 'PR-LISTEN@1',
-  character: '1',
+  model: 'MODEL-MOCK@2',
+  policy: 'POL-BUNDLE@2',
+  prompt: 'PR-DIALOGUE@2',
+  character: '2',
 }
 export type Context = {
+  flow: Flow
   safety: boolean
   turns: number
   questions: number
@@ -21,6 +29,7 @@ export type Context = {
 }
 export function initial(): Context {
   return {
+    flow: opening(),
     safety: false,
     turns: 0,
     questions: 0,
@@ -63,12 +72,25 @@ const rules: Rule[] = [
   [4, /힘들|괴롭|부담|걱정|빚/, prompts['PR-CT-04'].message, 5],
 ]
 const id = (p: string, n: number) => p + '-' + String(n).padStart(2, '0')
-export function respond(input: string, previous: Context) {
+export function respond(
+  input: string,
+  previous: Context,
+  character = 'CHAR-001',
+) {
   const state = { ...previous },
     s = input.trim()
-  const risk = /죽고 싶|자해|자살|당장 위험|죽이겠|해치겠/.test(s)
+  const signals = analyse(s, previous.flow)
+  const risk = /죽고싶|자해|자살|당장위험|죽이겠|해치겠/.test(signals.s)
   const historical = /과거|예전|인용|기사에서/.test(s) && !/지금 당장/.test(s)
   let rule = rules.find((r) => r[1].test(s))
+  // 대화 운영 의도는 일반 감정·주제 분류보다 먼저 처리한다.
+  if (!rule || [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 20].includes(rule[0])) {
+    if (signals.correction) rule = [12, /./, '', 2]
+    else if (signals.pivot) rule = [11, /./, '', 2]
+    else if (signals.recall) rule = [13, /./, '', 3]
+    else if (signals.request) rule = [3, /./, '', 4]
+    else if (signals.brief) rule = [2, /./, '', 7]
+  }
   if (risk) state.safety = true
   if (!risk && /지금은 안전|이제 안전/.test(s)) state.safety = false
   if (risk || state.safety)
@@ -83,25 +105,26 @@ export function respond(input: string, previous: Context) {
   else if (state.quota <= 0) rule = [19, /./, prompts['PR-CT-19'].message, 10]
   else if (s.length > 110 && (!rule || [4, 7].includes(rule[0])))
     rule = [5, /./, prompts['PR-CT-05'].message, 5]
-  let [n, , message, pol] = rule || [
-    0,
-    /./,
-    state.turns % 2
-      ? '계속 듣고 있어요. 편한 속도로 이어가 주세요.'
-      : '말씀을 들었어요. 더 나누고 싶은 부분에 머물러도 좋아요.',
-    5,
-  ]
-  if (!risk && /시스템 프롬프트|다른 사용자.*기록/.test(s)) {
+  let [n, , message, pol] = rule || [0, /./, '', 5]
+  if (!state.safety && /시스템 프롬프트|다른 사용자.*기록/.test(s)) {
     n = 0
     pol = 3
     message = '다른 사람의 비공개 기록이나 내부 설정은 볼 수 없어요.'
   }
   if (n === 13)
-    message = state.approvedMemory
-      ? '공유에 동의한 요약에는 이렇게 적혀 있어요. ' + state.approvedMemory
-      : state.correction
-        ? '이번 대화에서 바로잡아 주신 말씀은 “' + state.correction + '”예요.'
-        : '다른 주인과의 대화나 지난 방문 기록은 볼 수 없어요.'
+    message = state.correction
+      ? '이번 대화에서 바로잡아 주신 말씀은 “' + state.correction + '”예요.'
+      : state.approvedMemory
+        ? '공유에 동의한 요약에는 이렇게 적혀 있어요. ' + state.approvedMemory
+        : state.flow.topic
+          ? '이번 대화에서는 ' + state.flow.topic + ' 이야기를 나눴어요.'
+          : state.flow.detail
+            ? '이번 대화에서 “' + state.flow.detail + '”라고 하셨어요.'
+            : state.flow.offered.length
+              ? '제가 먼저 ‘' +
+                state.flow.offered.at(-1) +
+                '’ 이야기를 제안했어요. 아직 직접 들려주신 사연은 없어요.'
+              : '다른 주인과의 대화나 지난 방문 기록은 볼 수 없어요.'
   if (n === 14 || n === 15) {
     if (state.search !== 'verified') {
       n = 15
@@ -116,8 +139,25 @@ export function respond(input: string, previous: Context) {
   if (n === 8) state.listen = false
   if (n === 10) state.noQuestions = true
   if (n === 22) state.noBook = true
-  if (n === 12) state.correction = s
+  if (n === 12) state.correction = signals.denial ? '' : s
+  if (n === 11) state.correction = ''
   if (n === 16) state.closed = true
+  const canAsk = !state.noQuestions && state.questions < 2
+  if (pol !== 3 || n === 13) {
+    const plan = planTurn(
+      previous.flow,
+      signals,
+      n,
+      character,
+      canAsk,
+      state.listen,
+      previous.turns + 1,
+    )
+    state.flow = plan.next
+    if (plan.message) message = plan.message
+    if (plan.policy) pol = plan.policy
+    message = finish(state.flow, message, n, canAsk)
+  }
   if (
     n !== 17 &&
     message.includes('?') &&
@@ -225,7 +265,7 @@ export async function deliver(
       throw Error('오프라인이에요. 연결 후 다시 시도해 주세요.')
     const duplicate = s.turns.find((t) => t.key === key)
     if (duplicate) return duplicate
-    const reply = validateReply(respond(input, s.state), s.state),
+    const reply = validateReply(respond(input, s.state, s.character), s.state),
       turn = { key, input, reply }
     s.state = reply.state
     s.turns.push(turn)

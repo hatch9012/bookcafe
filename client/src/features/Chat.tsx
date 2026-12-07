@@ -49,7 +49,7 @@ export function Chat({ cafe }: { cafe: Cafe }) {
       <header className="chathead">
         <img alt={cafe.place} src={illustration(cafe)} />
         <div>
-          <small>AI 주인 · 예시 응답</small>
+          <small>AI 주인 · 규칙 기반 체험 (LLM 미연결)</small>
           <h1>{cafe.owner}와 대화</h1>
         </div>
       </header>

@@ -1,4 +1,4 @@
-export const release = '0.2.0'
+export const release = '0.2.1'
 export const cafes = [
   {
     id: 'CAFE-001',
@@ -52,5 +52,5 @@ export function illustration(c: Cafe) {
 export const featureRevision = Object.fromEntries(
   'BASE-001 UX-001 UX-002 AUTH-001 CAFE-001 CAFE-002 CAFE-003 CAFE-004 AI-001 AI-002 AI-003 BOOK-001 BOOK-002 VIRAL-001 DATA-001 QA-001'
     .split(' ')
-    .map((id) => [id, 1]),
+    .map((id) => [id, id.startsWith('AI-') ? 2 : 1]),
 )
