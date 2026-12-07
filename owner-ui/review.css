@@ -1,0 +1,115 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f8f4eb;
+  color: #293d35;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+header,
+main {
+  max-width: 680px;
+  margin: auto;
+  padding: 16px 20px;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #bdc8bb;
+}
+header b,
+h1 {
+  font-family: Georgia, Batang, serif;
+}
+header span,
+small,
+#meter {
+  font-size: 0.85rem;
+}
+h1 {
+  margin: 12px 0;
+}
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+button,
+select,
+textarea {
+  font: inherit;
+  border: 1px solid #94a197;
+  border-radius: 7px;
+  background: #fffdf7;
+  color: inherit;
+  padding: 9px;
+  min-height: 44px;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+}
+.primary {
+  background: #345249;
+  color: white;
+  width: 100%;
+}
+.selectors,
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.selectors label {
+  flex: 1;
+  min-width: 145px;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+.actions {
+  margin: 18px 0;
+}
+.turn {
+  border-top: 1px solid #ced6c9;
+  padding: 12px 0;
+}
+.turn p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.own {
+  background: #e1eadd;
+  padding: 10px;
+  border-radius: 7px;
+}
+.metrics {
+  font-size: 0.85rem;
+}
+details {
+  margin: 8px 0;
+}
+a {
+  color: inherit;
+}
+main {
+  padding-bottom: max(30px, env(safe-area-inset-bottom));
+}
+select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+label {
+  grid-template-columns: minmax(0, 1fr);
+}
+details,
+small,
+#meter {
+  overflow-wrap: anywhere;
+}

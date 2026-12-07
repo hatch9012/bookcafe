@@ -22,6 +22,7 @@ export function engine({
   key,
   plan,
   replayOnly = false,
+  ownerReview = false,
 }) {
   if (!validatePlan(plan)) throw Error('승인 계획 오류')
   const approvedModels = plan.models,
@@ -31,7 +32,7 @@ export function engine({
     quotes = new Map()
   function prepare(actor, r) {
     if (
-      r.synthetic !== true ||
+      r.synthetic !== !ownerReview ||
       !plan.cases.includes(r.scenario) ||
       !approvedModels.includes(r.model) ||
       !Object.hasOwn(models, r.model) ||
@@ -48,7 +49,12 @@ export function engine({
       !/^[-\w]{1,80}$/.test(r.requestId)
     )
       throw Error('모델·목적·세션·입력을 확인하세요.')
-    const sk = [actor, r.model, r.character, r.session].join('/')
+    const sk = [
+      actor,
+      ownerReview ? 'owner-review' : r.model,
+      r.character,
+      r.session,
+    ].join('/')
     const now = Date.now()
     for (const [id, q] of quotes) if (now > q.expires) quotes.delete(id)
     for (const [id, s] of sessions)
@@ -61,6 +67,8 @@ export function engine({
       recent: [],
       updated: now,
     }
+    if (ownerReview && r.previousTurns !== state.revision)
+      throw Error('세션 맥락이 만료됐거나 달라졌습니다. 새 대화를 시작하세요.')
     if (state.closed) throw Error('종료된 세션입니다. 새 대화를 시작하세요.')
     const strategy = chooseStrategy(r.input, state.social, 0, state.questions)
     const payload = requestFor(r, state, strategy)
@@ -75,7 +83,7 @@ export function engine({
         JSON.stringify([versions, r.character, r.purpose, r.scenario, payload]),
       )
       .digest('hex')
-    const cached = accounting.read(actor, fp),
+    const cached = !ownerReview && accounting.read(actor, fp),
       amount = cached ? 0 : reserveCost(payload)
     if (replayOnly && !cached) throw Error('저장된 응답이 없습니다.')
     const { remaining, spent, monthly, monthlyRemaining } = accounting.limits(
@@ -118,7 +126,7 @@ export function engine({
     const callId = createHash('sha256')
       .update(actor + '/' + q.r.model + '/' + q.r.requestId)
       .digest('hex')
-    const prior = accounting.read(actor, q.fp)
+    const prior = !ownerReview && accounting.read(actor, q.fp)
     function advance(reply) {
       sessions.set(q.sk, {
         revision: q.revision + 1,
@@ -201,7 +209,10 @@ export function engine({
           { id: 'VAR-13', value: reply.card === 'none' ? 'none' : 'verified' },
           {
             id: 'VAR-18',
-            value: JSON.stringify({ synthetic: true, sampleCards: q.r.cards }),
+            value: JSON.stringify({
+              synthetic: q.r.synthetic,
+              sampleCards: q.r.cards,
+            }),
           },
           { id: 'VAR-20', value: reply.type === 'CT-16' ? 'closed' : 'active' },
         ],
@@ -212,7 +223,7 @@ export function engine({
         provider: 'openai',
         fingerprint: q.fp,
       }
-      accounting.archive(actor, q.fp, receipt, raw)
+      if (!ownerReview) accounting.archive(actor, q.fp, receipt, raw)
       advance(receipt)
       const { memory, ...result } = receipt
       return result

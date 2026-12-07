@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><meta name="theme-color" content="#f8f4eb" /><link
+    rel="icon"
+    href="data:,"
+  /><title>마음의 서재 · 개인 검수</title
+  ><link rel="stylesheet" href="/review.css" />
+  <header><b>마음의 서재</b><span>개인 검수실</span></header>
+  <main>
+    <h1>AI 주인과 대화</h1>
+    <p id="status" role="status">접속 확인 중…</p>
+    <div class="selectors">
+      <label
+        >카페와 주인<select id="character">
+          <option value="CHAR-001">고요한 서재 · 서재지기</option>
+          <option value="CHAR-002">온기 책방 · 책방지기</option>
+          <option value="CHAR-003">바다의 페이지 · 페이지지기</option>
+          <option value="CHAR-004">숲속의 쉼표 · 숲지기</option>
+        </select></label
+      >
+      <label>실제 모델<select id="model"></select></label>
+    </div>
+    <div id="switch" hidden>
+      <p>모델을 바꿀 때 대화를 어떻게 할까요?</p>
+      <button id="carry">이어서 대화</button
+      ><button id="fresh">새로 시작</button><button id="cancel">취소</button>
+    </div>
+    <p id="meter"></p>
+    <div id="chat" role="log"></div>
+    <form id="compose">
+      <label
+        >내 메시지<textarea
+          id="input"
+          maxlength="4000"
+          rows="3"
+          placeholder="주인에게 하고 싶은 말"
+        ></textarea>
+      </label>
+      <p id="quoteText" aria-live="polite"></p>
+      <button class="primary" id="submit" disabled>보내기 전 견적 확인</button>
+    </form>
+    <p id="notice" role="status"></p>
+    <div class="actions">
+      <button id="new">새 대화</button><button id="save">이 기기에 저장</button
+      ><button id="load">저장 기록 열기</button
+      ><button id="export">JSON 내보내기</button>
+    </div>
+    <div id="history"></div>
+    <small
+      >대화와 의견은 저장을 누른 기기에 보관합니다. 전송한 메시지와 최근 맥락은
+      모델 제공자에게 전달됩니다. 이 화면을 새로 고치기 전 필요한 기록을
+      저장하세요.</small
+    >
+    <p>
+      <a href="https://hatch9012.github.io/bookcafe/" rel="noreferrer"
+        >무료 Mock 체험 열기</a
+      >
+    </p>
+  </main>
+  <script type="module" src="/review.js"></script>
+</html>

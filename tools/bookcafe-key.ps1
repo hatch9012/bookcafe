@@ -1,5 +1,5 @@
 ﻿[CmdletBinding()]
-param([ValidateSet('Register','Serve','Verify')][string]$Mode = 'Register', [string[]]$ViteArgs)
+param([ValidateSet('Register','Serve','Verify','Owner')][string]$Mode = 'Register', [string[]]$ViteArgs)
 $ErrorActionPreference = 'Stop'
 $vault = 'HKCU:\Software\BookCafe\bookcafe-dev'
 Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1') -ErrorAction Stop
@@ -68,6 +68,10 @@ if ($env:CI -or $env:NODE_ENV -eq 'test' -or $env:NODE_TEST_CONTEXT) {
         try {$env:OPENAI_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}
         finally {[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr); $secure.Dispose()}
     }
+}
+if ($Mode -eq 'Owner') {
+    & node server/owner-main.mjs
+    exit $LASTEXITCODE
 }
 if ($Mode -eq 'Verify') {
     $env:BOOKCAFE_PAID_APPROVED='no'

@@ -1,0 +1,323 @@
+const byId = (id) => document.getElementById(id)
+const text = (id, value) => {
+  byId(id).textContent = value
+}
+function element(tag, value = '', className = '') {
+  const el = document.createElement(tag)
+  el.textContent = value
+  el.className = className
+  return el
+}
+const storage = 'bookcafe.owner.records.v1'
+const usd = (n) => '$' + Number(n).toFixed(6)
+let state,
+  model = 'gpt-6-luna',
+  character = 'CHAR-001',
+  session = crypto.randomUUID(),
+  turns = [],
+  quote = null,
+  busy = false,
+  archived = false
+function message(value) {
+  text('notice', value)
+}
+function records() {
+  return JSON.parse(localStorage.getItem(storage) || '[]')
+}
+async function api(path, body) {
+  const res = await fetch(
+    path,
+    body
+      ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      : { cache: 'no-store' },
+  )
+  const value = await res.json()
+  if (!res.ok) throw Error(value.error || '연결 오류')
+  return value
+}
+function invalidate() {
+  quote = null
+  text('quoteText', '')
+}
+function controls() {
+  const blocked = busy || !byId('switch').hidden
+  const allowed =
+    state?.enabled &&
+    state.allowed.includes(model) &&
+    state.usedCalls < state.totalCalls &&
+    state.availableUsd > 0
+  byId('submit').disabled =
+    blocked || archived || !allowed || !byId('input').value.trim()
+  byId('submit').textContent = quote
+    ? '견적 확인 · 실제 메시지 전송'
+    : '보내기 전 견적 확인'
+  byId('input').disabled = blocked || archived
+  for (const id of ['model', 'character', 'new', 'load', 'save', 'export'])
+    byId(id).disabled = blocked
+  if (state) {
+    text(
+      'status',
+      archived
+        ? '저장된 검수 기록 · 읽기 모드'
+        : !state.enabled
+          ? '실제 LLM 검수 · 예산 승인 대기'
+          : allowed
+            ? '실제 LLM 검수 · 직접 전송 가능'
+            : '선택 모델 승인 또는 잔여 예산이 필요합니다.',
+    )
+    text(
+      'meter',
+      state.versions.prompt +
+        ' · ' +
+        state.versions.algorithm +
+        ' · ' +
+        state.usedCalls +
+        '/' +
+        state.totalCalls +
+        '회 · 단계 사용/예약 ' +
+        usd(state.usedUsd) +
+        ' · 승인 잔액 ' +
+        usd(state.availableUsd),
+    )
+  }
+}
+function draw() {
+  const chat = byId('chat')
+  chat.replaceChildren()
+  for (const turn of turns) {
+    const section = element('section', '', 'turn')
+    section.append(element('p', turn.input, 'own'), element('p', turn.message))
+    const info = element('details')
+    info.append(
+      element('summary', '응답 정보 · ' + turn.model),
+      element(
+        'p',
+        turn.character +
+          ' · ' +
+          turn.versions.prompt +
+          ' · ' +
+          turn.elapsed +
+          'ms · 입력 ' +
+          turn.usage.input +
+          ' / 출력 ' +
+          turn.usage.output +
+          ' / 캐시 ' +
+          turn.usage.cached +
+          '토큰 · ' +
+          (turn.usage.unresolved
+            ? '정산 대기, 예약 상한 ' + usd(turn.usage.hold / 1e6)
+            : '사용량 기반 비용 ' + usd(turn.usage.usd)),
+        'metrics',
+      ),
+      element(
+        'p',
+        [turn.type, ...turn.policies, turn.strategy_id, ...turn.skill_ids].join(
+          ' · ',
+        ),
+      ),
+      element(
+        'p',
+        '서버 지침 ' +
+          turn.strategy.id +
+          ' · ' +
+          turn.strategy.skills.join(', '),
+      ),
+    )
+    const feedback = element('details')
+    feedback.open = !!turn.flag
+    const flag = element('input')
+    flag.type = 'checkbox'
+    flag.checked = !!turn.flag
+    flag.onchange = () => (turn.flag = flag.checked)
+    const label = element('label', '문제 응답 표시')
+    label.prepend(flag)
+    const note = element('textarea')
+    note.value = turn.note || ''
+    note.setAttribute('aria-label', '검수 의견')
+    note.oninput = () => (turn.note = note.value)
+    feedback.append(element('summary', '검수 의견'), label, note)
+    section.append(info, feedback)
+    chat.append(section)
+  }
+  if (!turns.length)
+    chat.append(
+      element(
+        'p',
+        '어서 오세요. 일상 이야기를 나누거나 주인의 생각을 물어보세요.',
+      ),
+    )
+}
+function reset() {
+  session = crypto.randomUUID()
+  turns = []
+  archived = false
+  invalidate()
+  byId('input').value = ''
+  byId('history').replaceChildren()
+  draw()
+  controls()
+}
+function discard() {
+  return (
+    !turns.length ||
+    window.confirm(
+      '현재 화면의 대화를 닫을까요? 필요한 기록은 먼저 저장하세요.',
+    )
+  )
+}
+byId('new').onclick = () => {
+  if (discard()) reset()
+}
+byId('input').oninput = () => {
+  invalidate()
+  controls()
+}
+byId('model').onchange = () => {
+  invalidate()
+  if (turns.length) {
+    byId('switch').hidden = false
+  } else model = byId('model').value
+  controls()
+}
+for (const id of ['carry', 'fresh', 'cancel'])
+  byId(id).onclick = () => {
+    if (id === 'fresh' && !discard()) return
+    if (id === 'cancel') byId('model').value = model
+    else model = byId('model').value
+    byId('switch').hidden = true
+    if (id === 'fresh') reset()
+    controls()
+  }
+byId('character').onchange = () => {
+  if (!discard()) {
+    byId('character').value = character
+    return
+  }
+  character = byId('character').value
+  reset()
+}
+byId('compose').onsubmit = async (event) => {
+  event.preventDefault()
+  if (byId('submit').disabled || busy) return
+  const input = byId('input').value.trim()
+  busy = true
+  controls()
+  message('')
+  try {
+    if (!quote) {
+      quote = await api('/quote', {
+        model,
+        character,
+        session,
+        input,
+        requestId: crypto.randomUUID(),
+        previousTurns: turns.length,
+      })
+      text(
+        'quoteText',
+        '이번 1회 예약 상한 ' +
+          usd(quote.maxUsd) +
+          ' · 승인 잔액 ' +
+          usd(quote.remainingUsd),
+      )
+    } else {
+      const value = await api('/send', { quote: quote.quote })
+      turns.push({
+        ...value.result,
+        input,
+        character,
+        at: new Date().toISOString(),
+        flag: false,
+        note: '',
+      })
+      state = value.status
+      byId('input').value = ''
+      invalidate()
+      draw()
+    }
+  } catch (error) {
+    invalidate()
+    message(error.message)
+    try {
+      state = await api('/state')
+    } catch {}
+  } finally {
+    busy = false
+    controls()
+  }
+}
+function snapshot() {
+  return { session, character, model, at: new Date().toISOString(), turns }
+}
+byId('save').onclick = () => {
+  try {
+    const list = records().filter((r) => r.session !== session)
+    localStorage.setItem(storage, JSON.stringify([snapshot(), ...list]))
+    message('대화 원문과 의견을 이 기기에 저장했습니다.')
+  } catch {
+    message('저장 공간을 확인하거나 JSON으로 내보내세요.')
+  }
+}
+byId('load').onclick = () => {
+  try {
+    const list = records(),
+      history = byId('history')
+    history.replaceChildren()
+    if (!list.length) message('저장된 기록이 없습니다.')
+    list.forEach((r) => {
+      const button = element(
+        'button',
+        r.at.slice(0, 16) + ' · ' + r.turns.length + '턴',
+      )
+      button.onclick = () => {
+        if (!discard()) return
+        session = r.session
+        turns = r.turns
+        character = r.character
+        model = r.model
+        archived = true
+        invalidate()
+        byId('character').value = character
+        byId('model').value = model
+        byId('input').value = ''
+        history.replaceChildren()
+        draw()
+        controls()
+      }
+      history.append(button)
+    })
+  } catch {
+    message('이 기기의 기록을 열 수 없습니다.')
+  }
+}
+byId('export').onclick = () => {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(snapshot(), null, 2)], {
+      type: 'application/json',
+    }),
+  )
+  const a = element('a')
+  a.href = url
+  a.download = 'bookcafe-review-' + session + '.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 3000)
+}
+try {
+  state = await api('/state')
+  for (const id of state.models) {
+    const opt = element(
+      'option',
+      id + (state.allowed.includes(id) ? '' : ' · 별도 승인'),
+    )
+    opt.value = id
+    byId('model').append(opt)
+  }
+  draw()
+  controls()
+} catch (error) {
+  message(error.message)
+}

@@ -6,6 +6,8 @@ import {
   strategyVersion,
   relatedIds,
 } from '../client/src/domain/strategy.mjs'
+import strategyCatalog from '../client/src/domain/strategyCatalog.json' with { type: 'json' }
+export const ownerPrompt = 'PR-OWNER@1'
 export const models = prices.models
 export const purposes = {
   chat: '대화하기',
@@ -60,6 +62,17 @@ const schema = object({
   card: enumOf(['none', 'sample-1', 'sample-2']),
   urgent: { type: 'boolean' },
 })
+const ds = strategyCatalog
+  .filter((i) => i.id.startsWith('DS-'))
+  .map((i) => i.id)
+const cs = strategyCatalog
+  .filter((i) => i.id.startsWith('CS-'))
+  .map((i) => i.id)
+const reviewSchema = object({
+  ...schema.properties,
+  strategy_id: enumOf(ds),
+  skill_ids: array(enumOf(cs)),
+})
 function relevantCatalog(choice) {
   const ids = new Set([...relatedIds(choice), 'POL-01', 'POL-03'])
   return registry
@@ -85,6 +98,12 @@ export function requestFor(
       voices[req.character],
       purposes[req.purpose],
       instructionsFor(choice),
+      ...(req.synthetic === false
+        ? [
+            '자유 대화다. 선택기 결과는 참고용이다. 현재 발화와 정정에 근거해 자연스러운 한국어 답변을 스스로 구성하고, 실제 사용한 전략과 기술을 분류한다. 질문 거절·종료·안전과 권한 정책은 유지한다.',
+            strategyCatalog.map((i) => i.id + ' ' + i.name).join(' / '),
+          ]
+        : []),
       choice.allowQuestion
         ? '질문은 필요할 때만 한 가지.'
         : '이번 답변은 일반 질문 없이 끝낸다.',
@@ -111,7 +130,7 @@ export function requestFor(
         type: 'json_schema',
         name: 'bookcafe_turn',
         strict: true,
-        schema,
+        schema: req.synthetic === false ? reviewSchema : schema,
       },
     },
   }
@@ -166,7 +185,18 @@ export function decode(raw, req) {
   const r = JSON.parse(txt)
   if (
     !r ||
-    Object.keys(r).some((k) => !Object.hasOwn(schema.properties, k)) ||
+    Object.keys(r).some(
+      (k) =>
+        !Object.hasOwn(
+          req.synthetic === false ? reviewSchema.properties : schema.properties,
+          k,
+        ),
+    ) ||
+    (req.synthetic === false &&
+      (!ds.includes(r.strategy_id) ||
+        !Array.isArray(r.skill_ids) ||
+        !r.skill_ids.length ||
+        !r.skill_ids.every((id) => cs.includes(id)))) ||
     !schema.properties.card.enum.includes(r.card) ||
     typeof r.message !== 'string' ||
     !r.message.trim() ||
