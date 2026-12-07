@@ -14,6 +14,7 @@ import {
   versions,
   openAIAdapter,
 } from './provider.mjs'
+import { chooseStrategy } from '../client/src/domain/strategy.mjs'
 import { validatePlan } from './approval.mjs'
 export function engine({
   accounting,
@@ -61,7 +62,8 @@ export function engine({
       updated: now,
     }
     if (state.closed) throw Error('종료된 세션입니다. 새 대화를 시작하세요.')
-    const payload = requestFor(r, state)
+    const strategy = chooseStrategy(r.input, state.social, 0, state.questions)
+    const payload = requestFor(r, state, strategy)
     payload.max_output_tokens = Math.min(
       payload.max_output_tokens,
       plan.outputTokens,
@@ -89,6 +91,7 @@ export function engine({
       r,
       sk,
       payload,
+      strategy,
       fp,
       revision: state.revision,
       amount,
@@ -121,6 +124,7 @@ export function engine({
         revision: q.revision + 1,
         updated: Date.now(),
         memory: reply.memory,
+        social: reply.strategy?.state,
         closed: reply.type === 'CT-16',
         questions: /[?？]/.test(reply.message) ? (old?.questions ?? 0) + 1 : 0,
         recent: [
@@ -159,8 +163,33 @@ export function engine({
         elapsed = Math.round(performance.now() - begin)
       accounting.settle(callId, usage, elapsed)
       const reply = decode(raw, q.r)
+      if (
+        q.strategy.id !== 'DS-09' ||
+        q.strategy.state.cardsDeclined ||
+        q.strategy.state.safety
+      )
+        reply.card = 'none'
+      if (q.strategy.mode === 'end') {
+        reply.type = 'CT-16'
+        reply.card = 'none'
+      }
+      if (q.strategy.state.safety && !reply.urgent) {
+        reply.message =
+          '지금 안전한 곳에 계신가요? 당장 위험하다면 가까운 사람이나 지역 응급 서비스에 도움을 요청해 주세요.'
+        reply.type = 'CT-17'
+        reply.urgent = true
+        reply.card = 'none'
+        reply.policies = ['POL-01']
+      }
+      if (
+        !reply.urgent &&
+        !q.strategy.allowQuestion &&
+        /[?？]/.test(reply.message)
+      )
+        throw Error('모델 응답에 거절된 질문이 포함되었습니다.')
       const receipt = {
         ...reply,
+        strategy: q.strategy,
         variables: [
           ...reply.variables,
           {

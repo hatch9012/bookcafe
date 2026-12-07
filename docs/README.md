@@ -28,3 +28,5 @@
 [대화 엔진의 항목별 구현 현황 및 다중 턴 검수](qa/v0.2.1/dialogue-audit.md)
 
 [실모델 검수실·비용 정책·운영원가 산정](qa/v0.3.0/README.md)
+
+[심리학 기반 대화 전략 v0.3 · DS/CS 매핑과 모바일 화면 검수](qa/psychology-v03/README.md)

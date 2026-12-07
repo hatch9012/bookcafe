@@ -101,8 +101,10 @@ test('기획서 ID·버전 및 4모델 × 4캐릭터 요청 직렬화 (인메모
       assert.equal(captured.at(-1).model, model)
       assert.equal(payload.store, false)
       assert.equal(payload.text.format.strict, true)
-      for (const id of ids.filter((id) => !id.startsWith('TC')))
-        assert.ok(payload.instructions.includes(id + '@'))
+      assert.ok(payload.instructions.includes('POL-01@'))
+      assert.ok(payload.instructions.includes('POL-03@'))
+      assert.equal((payload.instructions.match(/DS-\d+@/g) || []).length, 1)
+      assert.ok(!payload.instructions.includes('TC-33@'))
     }
   assert.equal(captured.length, 16)
   assert.equal(new Set(captured.map((p) => p.instructions)).size, 4)

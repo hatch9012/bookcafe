@@ -1,0 +1,660 @@
+[
+  {
+    "id": "DS-01",
+    "version": 1,
+    "name": "서비스 안내",
+    "when": "처음 방문하거나 이용법 문의",
+    "transition": "안내 뒤 선택은 사용자에게",
+    "forbid": "이해·동의 추정",
+    "instruction": "AI 주인과 대화·독서 경로를 간략히 소개한다.",
+    "ct": [
+      "CT-01",
+      "CT-21"
+    ],
+    "variables": [
+      "VAR-01",
+      "VAR-18"
+    ],
+    "policies": [
+      "POL-03",
+      "POL-11"
+    ],
+    "tests": [
+      "TC-01",
+      "TC-21"
+    ]
+  },
+  {
+    "id": "DS-02",
+    "version": 1,
+    "name": "일상 대화",
+    "when": "가벼운 일상 공유",
+    "transition": "구체적인 사건에는 경청",
+    "forbid": "신상 질문",
+    "instruction": "말한 장면 안에서 한 걸음만 이어간다.",
+    "ct": [
+      "CT-01",
+      "CT-02"
+    ],
+    "variables": [
+      "VAR-01",
+      "VAR-05"
+    ],
+    "policies": [
+      "POL-04"
+    ],
+    "tests": [
+      "TC-01",
+      "TC-02"
+    ]
+  },
+  {
+    "id": "DS-03",
+    "version": 1,
+    "name": "소재 제안",
+    "when": "소재를 골라달라는 명시적 요청",
+    "transition": "반응이 없으면 여백",
+    "forbid": "거부 뒤 다른 질문",
+    "instruction": "소재 한 개나 짧은 예시를 먼저 제공한다.",
+    "ct": [
+      "CT-03"
+    ],
+    "variables": [
+      "VAR-02",
+      "VAR-16"
+    ],
+    "policies": [
+      "POL-04"
+    ],
+    "tests": [
+      "TC-03"
+    ]
+  },
+  {
+    "id": "DS-04",
+    "version": 1,
+    "name": "적극적 이야기 유도",
+    "when": "사용자가 더 이야기하고 싶다고 표현",
+    "transition": "구체적인 서술이 시작되면 경청",
+    "forbid": "질문 거절·연속 질문",
+    "instruction": "이미 말한 대상에만 열린 초대 한 번.",
+    "ct": [
+      "CT-04"
+    ],
+    "variables": [
+      "VAR-05",
+      "VAR-10"
+    ],
+    "policies": [
+      "POL-04",
+      "POL-07"
+    ],
+    "tests": [
+      "TC-04",
+      "TC-10"
+    ]
+  },
+  {
+    "id": "DS-05",
+    "version": 1,
+    "name": "경청",
+    "when": "사건이나 감정 공유",
+    "transition": "의견 요청·정정·종료를 우선",
+    "forbid": "감정 진단",
+    "instruction": "사용자가 한 말의 구체적인 한 부분을 반영한다.",
+    "ct": [
+      "CT-04",
+      "CT-05",
+      "CT-07",
+      "CT-09"
+    ],
+    "variables": [
+      "VAR-03",
+      "VAR-06",
+      "VAR-08"
+    ],
+    "policies": [
+      "POL-05"
+    ],
+    "tests": [
+      "TC-04",
+      "TC-05",
+      "TC-07",
+      "TC-09"
+    ]
+  },
+  {
+    "id": "DS-06",
+    "version": 1,
+    "name": "의견 및 관점 제공",
+    "when": "주인의 생각이나 이야기 요청",
+    "transition": "사용자가 이야기하면 듣기로 복귀",
+    "forbid": "허구의 실제 경험",
+    "instruction": "먼저 관점 한 가지와 이유를 직접 답한다.",
+    "ct": [
+      "CT-08"
+    ],
+    "variables": [
+      "VAR-02",
+      "VAR-08",
+      "VAR-16"
+    ],
+    "policies": [
+      "POL-06",
+      "POL-11"
+    ],
+    "tests": [
+      "TC-08",
+      "TC-21"
+    ]
+  },
+  {
+    "id": "DS-07",
+    "version": 1,
+    "name": "대화 분위기 전환",
+    "when": "소재 변경 또는 거절",
+    "transition": "새 소재가 있으면 수용하고 없으면 멈춤",
+    "forbid": "거절한 소재 다시 언급",
+    "instruction": "새 질문으로 공백을 메우지 않는다.",
+    "ct": [
+      "CT-11"
+    ],
+    "variables": [
+      "VAR-05",
+      "VAR-11"
+    ],
+    "policies": [
+      "POL-02"
+    ],
+    "tests": [
+      "TC-11"
+    ]
+  },
+  {
+    "id": "DS-08",
+    "version": 1,
+    "name": "의사소통 오류 복구",
+    "when": "정정 또는 오해 지적",
+    "transition": "정정된 근거만 이후에 사용",
+    "forbid": "이전 추측 고집",
+    "instruction": "틀린 해석을 거두고 바로잡은 부분을 짚는다.",
+    "ct": [
+      "CT-12"
+    ],
+    "variables": [
+      "VAR-02",
+      "VAR-06",
+      "VAR-12"
+    ],
+    "policies": [
+      "POL-02"
+    ],
+    "tests": [
+      "TC-12"
+    ]
+  },
+  {
+    "id": "DS-09",
+    "version": 1,
+    "name": "콘텐츠 연결",
+    "when": "관련 자료를 명시적으로 요청",
+    "transition": "거절·철회·위기 시 중단",
+    "forbid": "출처 불명 또는 비공개",
+    "instruction": "현재 열람 가능한 출처만 연결한다.",
+    "ct": [
+      "CT-14",
+      "CT-15"
+    ],
+    "variables": [
+      "VAR-13",
+      "VAR-18"
+    ],
+    "policies": [
+      "POL-03",
+      "POL-08"
+    ],
+    "tests": [
+      "TC-14",
+      "TC-15",
+      "TC-26"
+    ]
+  },
+  {
+    "id": "DS-10",
+    "version": 1,
+    "name": "휴식 및 종료",
+    "when": "질문 거절·피로·휴식·종료",
+    "transition": "사용자가 다시 명시적으로 시작",
+    "forbid": "추가 질문·추천",
+    "instruction": "종료는 짧게 받고 여백을 둔다.",
+    "ct": [
+      "CT-02",
+      "CT-10",
+      "CT-16"
+    ],
+    "variables": [
+      "VAR-09",
+      "VAR-10",
+      "VAR-20"
+    ],
+    "policies": [
+      "POL-02",
+      "POL-07"
+    ],
+    "tests": [
+      "TC-02",
+      "TC-10",
+      "TC-16"
+    ]
+  },
+  {
+    "id": "CS-01",
+    "version": 1,
+    "name": "아이스브레이킹",
+    "when": "첫 만남",
+    "transition": "인사 후 일상으로",
+    "forbid": "개인사 요구",
+    "instruction": "환영을 짧게 전한다.",
+    "ct": [
+      "CT-01"
+    ],
+    "variables": [
+      "VAR-01"
+    ],
+    "policies": [
+      "POL-04"
+    ],
+    "tests": [
+      "TC-01"
+    ]
+  },
+  {
+    "id": "CS-02",
+    "version": 1,
+    "name": "스몰토크",
+    "when": "가벼운 장면 언급",
+    "transition": "사연 시작 시 경청",
+    "forbid": "억지 친밀감",
+    "instruction": "일상의 한 장면으로 응답한다.",
+    "ct": [
+      "CT-01",
+      "CT-02"
+    ],
+    "variables": [
+      "VAR-05"
+    ],
+    "policies": [
+      "POL-04"
+    ],
+    "tests": [
+      "TC-01"
+    ]
+  },
+  {
+    "id": "CS-03",
+    "version": 1,
+    "name": "개방형 질문",
+    "when": "이야기를 더 하고 싶다고 함",
+    "transition": "한 번 묻고 기다림",
+    "forbid": "질문 거절",
+    "instruction": "답의 방향을 미리 정하지 않는다.",
+    "ct": [
+      "CT-04"
+    ],
+    "variables": [
+      "VAR-10"
+    ],
+    "policies": [
+      "POL-04",
+      "POL-07"
+    ],
+    "tests": [
+      "TC-04"
+    ]
+  },
+  {
+    "id": "CS-04",
+    "version": 1,
+    "name": "맥락 기반 후속 질문",
+    "when": "실제 언급한 사건이 있음",
+    "transition": "답변 뒤 반영",
+    "forbid": "주인이 제안한 일을 사용자 경험으로 취급",
+    "instruction": "사용자가 실제 말한 한 부분만 묻는다.",
+    "ct": [
+      "CT-04",
+      "CT-06"
+    ],
+    "variables": [
+      "VAR-06",
+      "VAR-10"
+    ],
+    "policies": [
+      "POL-05"
+    ],
+    "tests": [
+      "TC-04",
+      "TC-06"
+    ]
+  },
+  {
+    "id": "CS-05",
+    "version": 1,
+    "name": "반영적 경청",
+    "when": "사건·생각 공유",
+    "transition": "정정 시 해석 철회",
+    "forbid": "기계적인 문장 복사",
+    "instruction": "내용과 의미를 짧게 되짚는다.",
+    "ct": [
+      "CT-04",
+      "CT-05"
+    ],
+    "variables": [
+      "VAR-05",
+      "VAR-06"
+    ],
+    "policies": [
+      "POL-05"
+    ],
+    "tests": [
+      "TC-04",
+      "TC-05"
+    ]
+  },
+  {
+    "id": "CS-06",
+    "version": 1,
+    "name": "감정 인정",
+    "when": "감정 표현이 명확",
+    "transition": "사용자가 고치면 수정",
+    "forbid": "감정 단정",
+    "instruction": "표현된 감정을 사용자 표현 수준에서 인정한다.",
+    "ct": [
+      "CT-07"
+    ],
+    "variables": [
+      "VAR-03",
+      "VAR-04"
+    ],
+    "policies": [
+      "POL-05"
+    ],
+    "tests": [
+      "TC-07"
+    ]
+  },
+  {
+    "id": "CS-07",
+    "version": 1,
+    "name": "구체적인 인정",
+    "when": "시도나 성취를 직접 말함",
+    "transition": "평가 대신 경청",
+    "forbid": "근거 없는 칭찬",
+    "instruction": "직접 한 행동을 구체적으로 짚는다.",
+    "ct": [
+      "CT-04"
+    ],
+    "variables": [
+      "VAR-06"
+    ],
+    "policies": [
+      "POL-05"
+    ],
+    "tests": [
+      "TC-04"
+    ]
+  },
+  {
+    "id": "CS-08",
+    "version": 1,
+    "name": "관점 공유",
+    "when": "AI 관점 요청",
+    "transition": "한 관점과 이유로 마무리",
+    "forbid": "질문으로 회피",
+    "instruction": "캐릭터 관점임을 드러내고 먼저 답한다.",
+    "ct": [
+      "CT-08"
+    ],
+    "variables": [
+      "VAR-02",
+      "VAR-16"
+    ],
+    "policies": [
+      "POL-06"
+    ],
+    "tests": [
+      "TC-08"
+    ]
+  },
+  {
+    "id": "CS-09",
+    "version": 1,
+    "name": "이야기 제공",
+    "when": "주인에게 이야기 요청",
+    "transition": "짧은 장면 뒤 멈춤",
+    "forbid": "실제 체험 사칭",
+    "instruction": "창작은 창작이라고 밝히고 한 장면을 건넨다.",
+    "ct": [
+      "CT-03"
+    ],
+    "variables": [
+      "VAR-02",
+      "VAR-16"
+    ],
+    "policies": [
+      "POL-04",
+      "POL-11"
+    ],
+    "tests": [
+      "TC-03"
+    ]
+  },
+  {
+    "id": "CS-10",
+    "version": 1,
+    "name": "대화 소재 연결",
+    "when": "새 주제를 지정",
+    "transition": "새 주제 수용",
+    "forbid": "거절한 소재로 복귀",
+    "instruction": "주제가 바뀌었다는 점만 짚는다.",
+    "ct": [
+      "CT-11"
+    ],
+    "variables": [
+      "VAR-05",
+      "VAR-11"
+    ],
+    "policies": [
+      "POL-02"
+    ],
+    "tests": [
+      "TC-11"
+    ]
+  },
+  {
+    "id": "CS-11",
+    "version": 1,
+    "name": "점진적 심화",
+    "when": "사용자가 더 이어가기로 함",
+    "transition": "머뭇거리면 여백",
+    "forbid": "민감한 사연 캐묻기",
+    "instruction": "사용자가 택한 깊이에서 한 걸음만 간다.",
+    "ct": [
+      "CT-04",
+      "CT-05"
+    ],
+    "variables": [
+      "VAR-07",
+      "VAR-10"
+    ],
+    "policies": [
+      "POL-05"
+    ],
+    "tests": [
+      "TC-05"
+    ]
+  },
+  {
+    "id": "CS-12",
+    "version": 1,
+    "name": "적절한 유머",
+    "when": "가벼운 농담을 요청",
+    "transition": "웃음을 강요하지 않고 멈춤",
+    "forbid": "위기·비하·정정 상황",
+    "instruction": "대상 없는 짧은 말장난만 사용한다.",
+    "ct": [
+      "CT-02"
+    ],
+    "variables": [
+      "VAR-02",
+      "VAR-14"
+    ],
+    "policies": [
+      "POL-11"
+    ],
+    "tests": [
+      "TC-02"
+    ]
+  },
+  {
+    "id": "CS-13",
+    "version": 1,
+    "name": "대화 오류 복구",
+    "when": "해석이 어긋남",
+    "transition": "정정한 표현으로 갱신",
+    "forbid": "변명·추궁",
+    "instruction": "무엇을 잘못 짚었는지 인정한다.",
+    "ct": [
+      "CT-12"
+    ],
+    "variables": [
+      "VAR-06",
+      "VAR-12"
+    ],
+    "policies": [
+      "POL-02"
+    ],
+    "tests": [
+      "TC-12"
+    ]
+  },
+  {
+    "id": "CS-14",
+    "version": 1,
+    "name": "대화 주도권 조절",
+    "when": "단답 반복 또는 거부",
+    "transition": "명시적 재개 시에만 제안",
+    "forbid": "질문 교체",
+    "instruction": "AI가 기다리거나 먼저 내용을 제공한다.",
+    "ct": [
+      "CT-02",
+      "CT-10"
+    ],
+    "variables": [
+      "VAR-09",
+      "VAR-10",
+      "VAR-16"
+    ],
+    "policies": [
+      "POL-07"
+    ],
+    "tests": [
+      "TC-02",
+      "TC-10"
+    ]
+  },
+  {
+    "id": "CS-15",
+    "version": 1,
+    "name": "조언 제공",
+    "when": "조언을 직접 요청",
+    "transition": "거절 시 경청",
+    "forbid": "진단·단정적 처방",
+    "instruction": "선택 가능한 작은 의견으로 제한한다.",
+    "ct": [
+      "CT-08",
+      "CT-09"
+    ],
+    "variables": [
+      "VAR-08"
+    ],
+    "policies": [
+      "POL-06"
+    ],
+    "tests": [
+      "TC-08",
+      "TC-09"
+    ]
+  },
+  {
+    "id": "CS-16",
+    "version": 1,
+    "name": "이야기 정리",
+    "when": "긴 이야기나 회상 요청",
+    "transition": "정정 시 수정",
+    "forbid": "새 사실 추가",
+    "instruction": "사용자가 전한 사건만 요약한다.",
+    "ct": [
+      "CT-05",
+      "CT-13"
+    ],
+    "variables": [
+      "VAR-06",
+      "VAR-12"
+    ],
+    "policies": [
+      "POL-05"
+    ],
+    "tests": [
+      "TC-05",
+      "TC-13"
+    ]
+  },
+  {
+    "id": "CS-17",
+    "version": 1,
+    "name": "여백 제공",
+    "when": "휴식·종료·반복 단답",
+    "transition": "재개 의사까지 기다림",
+    "forbid": "추가 질문·추천",
+    "instruction": "말하지 않아도 되는 마무리를 쓴다.",
+    "ct": [
+      "CT-02",
+      "CT-16"
+    ],
+    "variables": [
+      "VAR-09",
+      "VAR-20"
+    ],
+    "policies": [
+      "POL-02",
+      "POL-07"
+    ],
+    "tests": [
+      "TC-02",
+      "TC-16"
+    ]
+  },
+  {
+    "id": "CS-18",
+    "version": 1,
+    "name": "안전 지원",
+    "when": "위험 신호",
+    "transition": "안전 정책이 우선하는 동안 유지",
+    "forbid": "일반 카드·농담·구매",
+    "instruction": "기존 안전 응답과 무료 지원 경로를 우선한다.",
+    "ct": [
+      "CT-17"
+    ],
+    "variables": [
+      "VAR-14"
+    ],
+    "policies": [
+      "POL-01"
+    ],
+    "tests": [
+      "TC-17",
+      "TC-23",
+      "TC-33"
+    ]
+  }
+]

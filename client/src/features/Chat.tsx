@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { illustration, type Cafe } from '../domain/catalog'
 import { deliver, session, initial } from '../domain/dialogue'
 import { account, draft, shelf } from '../domain/library'
+import { sourceCard } from '../domain/sourceCards'
 import { measure } from '../domain/events'
 export function Chat({ cafe }: { cafe: Cafe }) {
   const user = account()!,
@@ -20,7 +21,8 @@ export function Chat({ cafe }: { cafe: Cafe }) {
     return () => controller.current?.abort()
   }, [])
   useEffect(() => {
-    if (out.current) out.current.scrollTop = out.current.scrollHeight
+    if (out.current && s.turns.length)
+      out.current.scrollTop = out.current.scrollHeight
   }, [s.turns.length, busy])
   async function send() {
     if (controller.current || !input.trim()) return
@@ -49,6 +51,7 @@ export function Chat({ cafe }: { cafe: Cafe }) {
           )?.id,
       )
       key.current = ''
+      setHideCards(s.state.hideStoryCards)
       set('')
     } catch (e) {
       notice(
@@ -72,7 +75,37 @@ export function Chat({ cafe }: { cafe: Cafe }) {
         </div>
       </header>
       <div className="thread" ref={out} role="log">
-        <p>{cafe.voice}</p>
+        {!s.turns.length && (
+          <section className="first-visit" aria-label="처음 방문 안내">
+            <strong>어서 오세요. 잠시 쉬어 가세요.</strong>
+            <p>
+              저는 {cafe.name}의 AI 주인이에요. 일상을 나누거나 제가 들려주는
+              짧은 이야기를 들을 수 있어요.
+            </p>
+            <small>
+              체험 대화는 이 탭에서만 보이며 새로고침하면 지워져요. 책으로
+              공개하려면 별도 동의가 필요해요.
+            </small>
+            <div>
+              {[
+                '오늘 있었던 일',
+                '짧은 이야기 들려줘',
+                '주인 생각이 궁금해요',
+              ].map((topic) => (
+                <button
+                  key={topic}
+                  onClick={() => {
+                    set(topic)
+                    document.getElementById('chat-input')?.focus()
+                  }}
+                >
+                  {topic}
+                </button>
+              ))}
+            </div>
+            <a href="#shelf">책 읽기</a> · <a href="#entry">카페 둘러보기</a>
+          </section>
+        )}
         {s.turns.length > shown && (
           <button onClick={() => show((n) => n + 40)}>이전 대화 더 보기</button>
         )}
@@ -80,6 +113,16 @@ export function Chat({ cafe }: { cafe: Cafe }) {
           <div key={t.key}>
             <p className="own">{t.input}</p>
             <p>{t.reply.message}</p>
+            {!safe &&
+              !s.state.hideStoryCards &&
+              sourceCard(t.reply.sourceId) && (
+                <aside>
+                  <p>{sourceCard(t.reply.sourceId)!.text}</p>
+                  <a href={sourceCard(t.reply.sourceId)!.url} rel="noreferrer">
+                    {sourceCard(t.reply.sourceId)!.source}
+                  </a>
+                </aside>
+              )}
             {t.reply.storyId && !safe && !s.state.hideStoryCards && (
               <a href={'#read/' + encodeURIComponent(t.reply.storyId)}>
                 추천된 공개 이야기 읽기
@@ -89,6 +132,16 @@ export function Chat({ cafe }: { cafe: Cafe }) {
         ))}
         {busy && <p>답변을 준비하고 있어요…</p>}
       </div>
+      {s.state.closed &&
+        !safe &&
+        s.state.flow.detail &&
+        !s.state.noBook &&
+        !s.state.hideStoryCards && (
+          <details>
+            <summary>오늘의 책갈피</summary>
+            <p>내가 남긴 한 문장 · {s.state.flow.detail}</p>
+          </details>
+        )}
       {safe && (
         <a className="urgent" href="tel:119">
           한국 응급 구조 요청 · 119
@@ -103,6 +156,7 @@ export function Chat({ cafe }: { cafe: Cafe }) {
         <label>
           내 메시지
           <textarea
+            id="chat-input"
             maxLength={4000}
             rows={2}
             value={input}
@@ -135,6 +189,7 @@ export function Chat({ cafe }: { cafe: Cafe }) {
           </button>
         )}
       </form>
+      <a href="#home">대화에서 나가기</a>
       {status && <p role="status">{status}</p>}
       <details>
         <summary>대화 관리</summary>
@@ -146,6 +201,7 @@ export function Chat({ cafe }: { cafe: Cafe }) {
             checked={hideCards}
             onChange={(e) => {
               s.state.hideStoryCards = e.target.checked
+              s.state.social.cardsDeclined = e.target.checked
               setHideCards(e.target.checked)
             }}
           />

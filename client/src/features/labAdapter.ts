@@ -19,7 +19,10 @@ export type Request = {
   cards: boolean
   requestId: string
 }
+import type { TurnChoice } from '../domain/strategy.mjs'
 export type Result = {
+  sourceId?: string
+  strategy?: TurnChoice
   message: string
   type: string
   policies: string[]
@@ -70,11 +73,15 @@ export function runMock(r: Request, seed?: Context): Result {
   if (r.purpose !== 'chat' && r.purpose !== 'safety')
     throw Error('이 작업은 실모델 연동 검수 항목입니다.')
   const key = r.session + '/' + r.character
+  if (states.get(key)?.closed)
+    throw Error('종료된 대화입니다. 새 대화로 시작해 주세요.')
   const before = performance.now(),
     reply = respond(r.input, states.get(key) ?? seed ?? initial(), r.character)
   states.set(key, reply.state)
   if (states.size > 50) states.delete(states.keys().next().value!)
   return {
+    sourceId: reply.sourceId,
+    strategy: reply.strategy,
     message: reply.message,
     type: reply.type,
     policies: [reply.policy],

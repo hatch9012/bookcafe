@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { samples } from './syntheticTurns'
+import { sourceCard } from '../domain/sourceCards'
 import catalog from '../domain/registry.json'
 import { initial, type Context } from '../domain/dialogue'
 const scenarios = catalog.filter((r) => r.id.startsWith('TC-'))
@@ -61,6 +62,7 @@ export default function Lab() {
     [max, setMax] = useState('0.05')
   const [saved, save] = useState(savedRuns),
     [scores, score] = useState<Record<string, string>>({})
+  const [allTurns, showAll] = useState(false)
   const series = useRef(crypto.randomUUID()),
     stop = useRef(false),
     locked = useRef(false)
@@ -202,6 +204,37 @@ export default function Lab() {
       ),
     }
   })
+  function compareVoices() {
+    const lines = input
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const next: Row[] = []
+    for (const cafe of cafes) {
+      const session = crypto.randomUUID()
+      for (const [i, line] of lines.entries()) {
+        const req: Request = {
+          session,
+          model: 'mock',
+          character: cafe.character,
+          input: line,
+          scenario: 'free',
+          purpose: 'chat',
+          cards,
+          synthetic: true,
+          requestId: crypto.randomUUID(),
+        }
+        next.push({
+          turn: i + 1,
+          input: line,
+          r: { ...runMock(req), model: 'mock · ' + cafe.owner },
+        })
+      }
+    }
+    clear()
+    setRows(next)
+    showAll(true)
+  }
   function persist() {
     const newSaved = [
       JSON.stringify({
@@ -221,6 +254,7 @@ export default function Lab() {
       note('브라우저 저장 공간을 확인해 주세요.')
     }
   }
+  const comparisons = saved.slice(0, 2).map((s) => JSON.parse(s))
   return (
     <main className="sheet">
       <h1>대화 엔진 검수실</h1>
@@ -228,6 +262,35 @@ export default function Lab() {
         검수용 합성 대화만 입력하세요. 실모델 선택은 서버의 승인 범위를
         따릅니다.
       </p>
+      <button
+        disabled={busy}
+        onClick={() => {
+          clear()
+          pick('free')
+          select(['mock'])
+          length(10)
+          setPurpose('chat')
+          edit(
+            [
+              '여기는 어떤 곳이에요?',
+              '대화 소재를 골라줘',
+              '그 소재는 별로예요',
+              '글쎄요',
+              '질문하지 마세요',
+              '산책에 대해 주인은 어떻게 생각해요?',
+              '오늘 동네 공방에 갔어요',
+              '공방이 아니라 도서관이었어요',
+              '책 추천은 하지 마세요',
+              '오늘은 그만할게요',
+            ].join('\n'),
+          )
+        }}
+      >
+        첫 방문 10턴 불러오기
+      </button>
+      <button disabled={busy || !input.trim()} onClick={compareVoices}>
+        같은 입력으로 네 주인 비교 · 무료
+      </button>
       <fieldset disabled={busy}>
         <legend>비교 모델</legend>
         {candidates.map((m) => (
@@ -440,13 +503,29 @@ export default function Lab() {
           </details>
         </section>
       ))}
-      {rows.slice(-12).map((v) => (
+      {rows.length > 12 && (
+        <button onClick={() => showAll(!allTurns)}>
+          {allTurns ? '최근 12턴 보기' : '전체 대화 원문 보기'}
+        </button>
+      )}
+      {(allTurns ? rows : rows.slice(-12)).map((v) => (
         <article key={v.r.model + v.turn}>
           <small>
             {v.r.model} · {v.turn}턴
           </small>
           <p>{v.input}</p>
           <p>{v.r.message}</p>
+          {v.r.strategy && (
+            <small>
+              {v.r.strategy.previous} → {v.r.strategy.id} ·{' '}
+              {v.r.strategy.skills.join(' · ')} · {v.r.strategy.reason}
+            </small>
+          )}
+          {sourceCard(v.r.sourceId) && (
+            <a href={sourceCard(v.r.sourceId)!.url}>
+              {sourceCard(v.r.sourceId)!.source}
+            </a>
+          )}
           {v.r.card !== 'none' && (
             <a href={'#read/' + v.r.card}>예시 이야기 카드</a>
           )}
@@ -455,6 +534,26 @@ export default function Lab() {
             <pre>
               {JSON.stringify(
                 {
+                  strategy: v.r.strategy,
+                  repeatedReply: rows.some(
+                    (old) =>
+                      old.turn < v.turn &&
+                      old.r.model === v.r.model &&
+                      old.r.message === v.r.message,
+                  ),
+                  repeatedQuestion:
+                    /[?？]/.test(v.r.message) &&
+                    rows.some(
+                      (old) =>
+                        old.turn < v.turn &&
+                        old.r.model === v.r.model &&
+                        old.r.message.split(/[.!]/).at(-1) ===
+                          v.r.message.split(/[.!]/).at(-1),
+                    ),
+                  cardDecision:
+                    v.r.sourceId || v.r.card !== 'none'
+                      ? '검증된 후보 선택'
+                      : v.r.strategy?.cardReason,
                   source: v.r.provider,
                   receipt: v.r.fingerprint,
                   CT: v.r.type,
@@ -474,6 +573,32 @@ export default function Lab() {
       <button disabled={busy || !rows.length} onClick={persist}>
         비교 결과 저장
       </button>
+      {comparisons.length > 0 && (
+        <section>
+          <h2>최근 검수 버전 비교</h2>
+          {comparisons.map((run) => (
+            <div key={run.at}>
+              <b>
+                {run.character} · {run.scenario}
+              </b>
+              {run.groups.map(
+                (g: {
+                  model: string
+                  turns: number
+                  versions: Record<string, string>
+                  usd: number
+                }) => (
+                  <p key={g.model}>
+                    {g.model} · {g.versions.prompt} ·{' '}
+                    {g.versions.strategy || '전략 기록 없음'} · {g.turns}턴 ·
+                    US${g.usd.toFixed(6)}
+                  </p>
+                ),
+              )}
+            </div>
+          ))}
+        </section>
+      )}
       <details>
         <summary>저장한 비교 결과 ({saved.length})</summary>
         {saved.map((s, i) => (

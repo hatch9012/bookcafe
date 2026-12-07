@@ -61,6 +61,28 @@ try {
     .getByRole('heading', { name: 'mock · 1턴' })
     .evaluate((el) => el.scrollIntoView({ block: 'start' }))
   await page.screenshot({ path: 'test-results/lab-v03/conversation.png' })
+  await page.getByRole('button', { name: '첫 방문 10턴 불러오기' }).click()
+  await page.getByRole('button', { name: '비교 실행' }).click()
+  await page
+    .getByRole('heading', { name: 'mock · 10턴', exact: true })
+    .waitFor()
+  const transcript = await page.locator('article').allInnerTexts()
+  assert.ok(transcript.some((v) => v.includes('DS-08')))
+  assert.ok(transcript.some((v) => v.includes('CS-08')))
+  const { writeFile } = await import('node:fs/promises')
+  await writeFile(
+    'test-results/lab-v03/first-visit.txt',
+    transcript.join('\n\n'),
+  )
+  await page
+    .locator('article')
+    .nth(4)
+    .evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await page.screenshot({ path: 'test-results/lab-v03/strategy.png' })
+  await page
+    .getByRole('button', { name: '같은 입력으로 네 주인 비교 · 무료' })
+    .click()
+  assert.equal(await page.locator('article').count(), 40)
   // 브라우저에서 모델 비교 및 일반 대화 화면의 서버 계약만 검사한다.
   await page.route('**/api/dialogue/status', (r) =>
     r.fulfill({

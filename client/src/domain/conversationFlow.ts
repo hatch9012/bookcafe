@@ -275,8 +275,7 @@ export function planTurn(
         signals.detailFix +
         '”라고 바로잡아 주신 대로 이해할게요.'
     } else if (flow.lastAct === 'offer' || flow.lastAct === 'repair-opening') {
-      message =
-        voice.repair + ' 시작할 소재를 찾으시는 뜻으로 이해했어요. ' + offer()
+      message = voice.repair + ' 제가 먼저 꺼낸 소재는 거둘게요.'
     } else
       message =
         voice.repair +
@@ -291,7 +290,7 @@ export function planTurn(
     next.phase = topic ? 'sharing' : 'opening'
     message = topic
       ? '좋아요. ' + topic + ' 얘기로 넘어가요.'
-      : '좋아요. 다른 소재를 골라 볼게요. ' + offer()
+      : '지금까지 이야기한 주제는 여기서 내려놓을게요.'
     next.lastAct = 'switch'
   } else if (
     n === 3 ||

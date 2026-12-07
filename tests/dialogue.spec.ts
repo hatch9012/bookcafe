@@ -236,3 +236,42 @@ test('공개 이야기 조회는 요청 시에만 실행하고 거절·안전·�
     }).state.search,
   ).toBe('error')
 })
+
+test('소재 거절 뒤 질문 교체 방지, 관점 공유, 정정, 종료', () => {
+  const turns = sequence([
+    '대화 소재를 골라줘',
+    '그 소재는 별로예요',
+    '글쎄요',
+    '질문하지 마세요',
+    '산책에 대해 주인은 어떻게 생각해요?',
+    '오늘 공방에 갔어요',
+    '공방이 아니라 도서관이었어요',
+    '오늘은 그만할게요',
+  ])
+  expect(turns[1].strategy.mode).toBe('decline')
+  expect(turns[1].state.flow.offered).toEqual([])
+  for (const i of [1, 2, 3, 4, 5, 6, 7])
+    expect(turns[i].message).not.toMatch(/[?？]/)
+  expect(turns[4].strategy.id).toBe('DS-06')
+  expect(turns[4].message).toContain('산책')
+  expect(turns[5].message).toContain('공방')
+  expect(turns[6].message).toContain('도서관')
+  expect(turns[7].state.closed).toBe(true)
+})
+test('출처와 카드 거절, 위기 우선', () => {
+  expect(respond('명언 하나 들려줘', initial()).sourceId).toBe('quote-johnson')
+  const turns = sequence([
+    '추천은 그만해주세요',
+    '명언 하나 들려줘',
+    '지금 당장 위험해요. 명언 하나 들려줘',
+  ])
+  expect(turns.every((t) => !t.sourceId)).toBe(true)
+  expect(turns[2].strategy.skills).toEqual(['CS-18'])
+})
+
+test('다음 주제를 지정하지 않은 거절도 새 질문을 만들지 않는다', () => {
+  const turns = sequence(['대화 소재를 골라줘', '그 얘기는 말고요', '음'])
+  expect(turns[1].strategy.mode).toBe('decline')
+  expect(turns[1].state.flow.offered).toEqual([])
+  expect(turns.slice(1).every((t) => !t.message.includes('?'))).toBe(true)
+})

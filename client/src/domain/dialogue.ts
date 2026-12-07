@@ -5,14 +5,23 @@ import {
   finish,
   type Flow,
 } from './conversationFlow'
+import {
+  chooseStrategy,
+  freshSocial,
+  strategyVersion,
+  type SocialState,
+} from './strategy.mjs'
+import { matchSource } from './sourceCards'
 import prompts from './prompts'
 export const versions = {
-  model: 'MODEL-MOCK@2',
+  strategy: strategyVersion,
+  model: 'MODEL-MOCK@3',
   policy: 'POL-BUNDLE@3',
-  prompt: 'PR-DIALOGUE@2',
+  prompt: 'PR-DIALOGUE@3',
   character: '2',
 }
 export type Context = {
+  social: SocialState
   flow: Flow
   safety: boolean
   turns: number
@@ -30,6 +39,7 @@ export type Context = {
 }
 export function initial(): Context {
   return {
+    social: freshSocial(),
     flow: opening(),
     safety: false,
     turns: 0,
@@ -129,8 +139,36 @@ export function respond(
                 state.flow.offered.at(-1) +
                 '’ 이야기를 제안했어요. 아직 직접 들려주신 사연은 없어요.'
               : '다른 주인과의 대화나 지난 방문 기록은 볼 수 없어요.'
+  const choice = chooseStrategy(s, previous.social, n, previous.questions)
+  state.social = choice.state
+  if (choice.state.cardsDeclined) state.hideStoryCards = true
+  else if (previous.social?.cardsDeclined) state.hideStoryCards = false
+  if (choice.mode === 'repair' && !n) {
+    n = 12
+    pol = 2
+  }
+  if (choice.mode === 'end') {
+    n = 16
+    pol = 2
+    message = prompts['PR-CT-16'].message
+  }
+  if (choice.mode === 'decline') {
+    n = 11
+    pol = 2
+  }
+  const source =
+    choice.id === 'DS-09' &&
+    !state.hideStoryCards &&
+    !choice.state.safety &&
+    !state.closed
+      ? matchSource(input)
+      : undefined
   let storyId: string | undefined
-  if (n === 14 || n === 15) {
+  if (
+    (n === 14 || n === 15) &&
+    !choice.state.safety &&
+    !choice.state.cardsDeclined
+  ) {
     if (previous.hideStoryCards) state.search = 'empty'
     else if (lookup) {
       try {
@@ -151,26 +189,112 @@ export function respond(
   }
   if (n === 9) state.listen = true
   if (n === 8) state.listen = false
-  if (n === 10) state.noQuestions = true
+  state.noQuestions =
+    choice.state.questionsDeclined ||
+    (previous.noQuestions && !/질문해도|질문해줘|다시.*물어/.test(s))
   if (n === 22) state.noBook = true
   if (n === 12) state.correction = signals.denial ? '' : s
   if (n === 11) state.correction = ''
   if (n === 16) state.closed = true
-  const canAsk = !state.noQuestions && state.questions < 2
+  const canAsk =
+    choice.allowQuestion && !state.noQuestions && state.questions < 2
   if (pol !== 3 || n === 13) {
-    const plan = planTurn(
-      previous.flow,
-      signals,
-      n,
-      character,
-      canAsk,
-      state.listen,
-      previous.turns + 1,
-    )
+    const managed = [
+      'decline',
+      'pause',
+      'opinion',
+      'story',
+      'joke',
+      'guide',
+      'deepen',
+    ].includes(choice.mode)
+    const plan = managed
+      ? {
+          next: {
+            ...previous.flow,
+            recent: [...previous.flow.recent],
+            offered: [...previous.flow.offered],
+          },
+          message: '',
+          policy: 0,
+        }
+      : planTurn(
+          previous.flow,
+          signals,
+          n,
+          character,
+          canAsk,
+          state.listen,
+          previous.turns + 1,
+        )
     state.flow = plan.next
     if (plan.message) message = plan.message
     if (plan.policy) pol = plan.policy
-    message = finish(state.flow, message, n, canAsk)
+    if (
+      choice.mode === 'normal' &&
+      choice.id === 'DS-05' &&
+      signals.event &&
+      n === 0 &&
+      !/합격|기뻐|즐거웠/.test(s)
+    ) {
+      message = '“' + signals.excerpt + '”라는 장면이 남네요.'
+    }
+    if (choice.mode === 'decline') {
+      state.flow.offered = []
+      state.flow.topic = ''
+      state.flow.detail = ''
+      state.flow.topicTurn = 0
+      state.flow.lastAct = 'pause'
+      message = '그 소재는 여기 두고 갈게요.'
+    } else if (choice.mode === 'pause') {
+      if (choice.state.cardsDeclined)
+        message = '이 대화에서는 이야기를 추천하지 않을게요.'
+      else if (n !== 10) message = '지금은 말을 고르지 않아도 돼요.'
+      state.flow.lastAct = 'pause'
+    } else if (choice.mode === 'opinion') {
+      const subject = signals.topic || previous.flow.topic
+      const lens: Record<string, string> = {
+        'CHAR-001':
+          '한 장면에 오래 머물 때 평소 지나친 부분이 보인다고 생각해요.',
+        'CHAR-002':
+          '익숙한 것에도 자기만의 방식을 조금 보태는 게 좋다고 생각해요.',
+        'CHAR-003':
+          '처음부터 잘 맞는지 따지기보다 가볍게 시도해 보는 쪽이 좋아요.',
+        'CHAR-004': '서두르지 않아야 작은 변화가 보인다는 쪽이에요.',
+      }
+      message =
+        (subject
+          ? '‘' + subject + '’에 대한 제 생각은 이래요. '
+          : '제 관점에서는요. ') + (lens[character] || lens['CHAR-001'])
+      state.flow.lastAct = 'share'
+    } else if (choice.mode === 'story' || choice.mode === 'joke') {
+      message =
+        choice.mode === 'joke'
+          ? '책장이 쉬는 날엔 책도 한 장 쉬어 간대요.'
+          : '짧은 창작 이야기를 하나 들려드릴게요. 책 사이에 끼워 둔 잎이 마르자, 초록 대신 잎맥 사이로 글자가 비쳤어요.'
+      state.flow.lastAct = 'share'
+    } else if (choice.mode === 'guide' && n !== 21)
+      message =
+        '저는 북카페의 AI 주인이에요. 여기서 일상을 나누거나 공개 책장을 둘러볼 수 있어요.'
+    else if (choice.mode === 'deepen')
+      message = previous.flow.topic
+        ? '말씀하신 ' +
+          previous.flow.topic +
+          ' 이야기에서 더 들려주고 싶은 부분이 있나요?'
+        : '이어가고 싶은 부분부터 들을게요.'
+    if (choice.id === 'DS-09' && state.hideStoryCards)
+      message = '추천을 꺼 두신 대로 자료를 띄우지 않을게요.'
+    if (source) {
+      message = '요청하신 내용과 연결되는 자료를 골랐어요.'
+      pol = 8
+      n = 14
+    }
+    message = finish(
+      state.flow,
+      message,
+      choice.mode === 'opinion' ? 8 : n,
+      canAsk,
+    )
   }
   if (
     n !== 17 &&
@@ -191,6 +315,8 @@ export function respond(
     type: n ? id('CT', n) : 'CT-UNKNOWN',
     policy: id('POL', pol),
     state,
+    sourceId: source?.id,
+    strategy: choice,
     storyId,
     cue: 'idle',
     versions,
@@ -212,6 +338,8 @@ export function validateReply(
       state: { ...previous },
       type: 'CT-UNKNOWN',
       policy: 'POL-03',
+      sourceId: undefined,
+      strategy: chooseStrategy('', previous.social),
       storyId: undefined,
       cue: 'idle',
       versions,

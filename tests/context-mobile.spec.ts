@@ -86,3 +86,22 @@ test('TC-14/26 공개 이야기 추천 후 공개 철회', async ({ page }, info
     page.getByRole('heading', { name: '책을 열 수 없어요' }),
   ).toBeVisible()
 })
+
+test('첫 방문 선택은 선택 사항이며 입력 수정·독서·카페 이동 가능', async ({
+  page,
+}, info) => {
+  await page.goto('./#talk')
+  await page.getByLabel('익명 닉네임').fill('첫 방문 검수')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: '체험 입장' }).click()
+  await expect(page.getByLabel('처음 방문 안내')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('welcome.png') })
+  await page.getByRole('button', { name: '주인 생각이 궁금해요' }).click()
+  await expect(page.getByLabel('내 메시지')).toHaveValue('주인 생각이 궁금해요')
+  await expect(page.locator('.thread .own')).toHaveCount(0)
+  await page.getByLabel('내 메시지').fill('짧은 이야기 들려줘')
+  await page.getByRole('button', { name: '전송', exact: true }).click()
+  await expect(page.getByRole('log')).toContainText('창작')
+  await page.getByRole('link', { name: '대화에서 나가기' }).click()
+  await expect(page).toHaveURL(/#home$/)
+})
