@@ -1,0 +1,33 @@
+{
+  "size": [
+    1024,
+    957
+  ],
+  "background": "room.webp",
+  "window": null,
+  "light": null,
+  "foreground": null,
+  "cup": [
+    48,
+    74
+  ],
+  "hostFocus": [
+    34,
+    36
+  ],
+  "shelfFocus": [
+    4,
+    23
+  ],
+  "host": "hosts/owner/character.json",
+  "lamp": [
+    32,
+    8
+  ],
+  "rainArea": [
+    70,
+    3,
+    24,
+    39
+  ]
+}

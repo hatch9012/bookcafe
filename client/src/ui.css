@@ -1,0 +1,23 @@
+* {box-sizing:border-box}
+:root {font:16px/1.6 system-ui,sans-serif;color:#302f27;background:#e9e5db;color-scheme:light}
+body {margin:0}
+.app {max-width:48rem;margin:auto;display:flex;flex-direction:column;height:100vh;height:100dvh;background:#f8f4eb;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+header {padding:calc(.65rem + env(safe-area-inset-top)) 1.35rem .65rem;border-bottom:1px solid #d9d4c7}
+header a,h1 {font-family:Georgia,'Batang',serif;letter-spacing:-.06em}
+header a {display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:none;font-size:1.3rem;font-weight:700}
+main {flex:1;min-height:0;position:relative;display:flex;align-items:flex-end;padding:clamp(12px,4vw,32px);background:linear-gradient(155deg,#eee9db,#f9f8f2 68%)}
+.panel {position:relative;margin:0 auto;width:100%;max-width:34rem;background:#fffdf7f5;border:1px solid #dcd6c9;border-radius:12px;max-height:100%;overflow:auto;padding:clamp(16px,5vw,32px);animation:appear .32s ease-out}
+h1 {font-size:clamp(1.6rem,6vw,2.3rem);line-height:1.2;margin:0 0 1rem}
+h1:focus {outline:none}
+button,.choices a,article a {min-height:46px;display:flex;align-items:center;justify-content:space-between;text-align:left;border:1px solid #cbc8bb;border-radius:6px;padding:.65rem .85rem;background:#fffdf7;color:inherit;text-decoration:none;font:inherit;touch-action:manipulation;cursor:pointer}
+.choices {display:grid;gap:.55rem}
+.choices a:first-child {background:#344a3c;color:white}
+small {font-size:.78rem}
+article {line-height:1.85}
+textarea {display:block;width:100%;min-height:7rem;padding:.75rem;margin:.5rem 0;font:inherit}
+.setting {display:flex;min-height:48px;gap:.65rem;align-items:center}
+nav {display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);background:#fffdf7;border-top:1px solid #d9d4c7}
+nav a {padding:14px 2px;text-align:center;color:#625d51;font-size:.91rem;text-decoration:none}
+nav a[aria-current] {box-shadow:inset 0 3px #39543e;color:#273d2c;font-weight:700}
+@keyframes appear {from {opacity:.3;transform:translateY(5px)}}
+@media(prefers-reduced-motion:reduce){.panel {animation:none}}

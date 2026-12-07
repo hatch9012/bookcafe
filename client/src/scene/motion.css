@@ -1,0 +1,23 @@
+.scene {position:absolute;inset:0;overflow:hidden;container-type:size;pointer-events:none}
+.canvas {position:absolute;width:max(100cqw,calc(100cqh * var(--ratio)));aspect-ratio:var(--ratio);left:50%;top:50%;translate:-50% -50%;transform-origin:var(--focus);transition:transform .85s ease,transform-origin .85s ease}
+.canvas.zoom {transform:scale(1.22)}
+.canvas img,.person {position:absolute;inset:0;width:100%;height:100%}
+.person {transform-origin:50% 86%;animation:breathe 4.6s ease-in-out infinite}
+.blink {opacity:0;animation:blink 5.4s steps(1) infinite}
+.smile {opacity:0;transition:opacity .32s}
+.greeting .smile {opacity:1}
+.arm {transform-origin:var(--pivot)}
+.greeting .arm {animation:wave .65s ease-in-out 2 alternate}
+.window {animation:breeze 8s ease-in-out infinite alternate}
+.light {animation:light 6s ease-in-out infinite alternate}
+.steam {position:absolute;width:3%;height:6%;translate:-50% -100%}
+.steam i {position:absolute;bottom:0;left:40%;height:55%;width:24%;border-radius:50%;background:linear-gradient(transparent,#fff9,transparent);filter:blur(2px);animation:steam 2.8s ease-out infinite}
+.steam i+i {animation-delay:-1.4s}
+@keyframes breathe {50% {transform:translateY(-.19%) scaleY(1.004)}}
+@keyframes blink {94%,97% {opacity:0} 95% {opacity:1}}
+@keyframes wave {50% {transform:rotate(-5deg)}}
+@keyframes breeze {to {transform:translateX(.35%)}}
+@keyframes light {to {opacity:.72}}
+@keyframes steam {0% {opacity:0} 25% {opacity:.7} 100% {opacity:0;transform:translate(70%,-85%) scale(1.3)}}
+.still *, .still .canvas {animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.scene * {animation:none!important;transition:none!important}}

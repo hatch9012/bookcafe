@@ -1,0 +1,23 @@
+{
+  "size": [
+    1200,
+    1800
+  ],
+  "background": null,
+  "window": null,
+  "light": null,
+  "foreground": null,
+  "cup": [
+    27,
+    68
+  ],
+  "hostFocus": [
+    64,
+    48
+  ],
+  "shelfFocus": [
+    19,
+    40
+  ],
+  "host": "hosts/owner/character.json"
+}

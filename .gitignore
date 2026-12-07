@@ -1,0 +1,5 @@
+node_modules/
+test-results/
+playwright-report/
+design/assets/references/*.png
+!design/assets/references/04_young_male_home_ui_fixed.png
