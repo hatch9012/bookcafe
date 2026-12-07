@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node tools/start-dev.mjs",
+    "key:register": "powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tools/bookcafe-key.ps1 -Mode Register",
+    "key:verify": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/bookcafe-key.ps1 -Mode Verify",
     "build": "tsc --noEmit && vite build && node tools/publish.mjs",
     "preview": "vite preview",
     "test:mobile": "playwright test",

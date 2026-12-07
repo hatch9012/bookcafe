@@ -12,6 +12,17 @@ export function ledger(path, globalLimit, userLimit) {
       .some((r) => r.name === 'stage')
   )
     db.exec("ALTER TABLE calls ADD COLUMN stage TEXT DEFAULT 'legacy'")
+  if (!db.prepare('PRAGMA table_info(calls)').all().some(r => r.name === 'created')) {
+    // 이전 기록은 시각을 알 수 없어 마이그레이션 시점의 사용량으로 보수적으로 잡는다.
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      db.exec('ALTER TABLE calls ADD COLUMN created INTEGER NOT NULL DEFAULT 0')
+      db.prepare('UPDATE calls SET created=? WHERE created=0').run(Date.now())
+      db.exec('COMMIT')
+    } catch (error) { db.exec('ROLLBACK'); throw error }
+  }
+  const month = db.prepare('SELECT COALESCE(SUM(amount),0) AS n FROM calls WHERE created>=?')
+  const recent = db.prepare('SELECT COUNT(*) AS n FROM calls WHERE model=? AND created>?')
   const sum = db.prepare('SELECT COALESCE(SUM(amount),0) AS n FROM calls')
   const own = db.prepare(
     'SELECT COALESCE(SUM(amount),0) AS n FROM calls WHERE actor=?',
@@ -20,9 +31,14 @@ export function ledger(path, globalLimit, userLimit) {
     'SELECT COALESCE(SUM(amount),0) AS n,COUNT(*) AS count FROM calls WHERE stage=?',
   )
   function limits(actor, stage = 'local', stageLimit = globalLimit) {
+    const now = new Date()
+    const spent = sum.get().n
+    const monthly = month.get(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)).n
     return {
+      spent, monthly,
+      monthlyRemaining: Math.max(0,1e6-monthly),
       remaining: Math.min(
-        Math.min(globalLimit, 5e6) - sum.get().n,
+        1e6 - monthly, Math.min(globalLimit, 5e6) - spent,
         userLimit - own.get(actor).n,
         stageLimit - staged.get(stage).n,
       ),
@@ -58,6 +74,7 @@ export function ledger(path, globalLimit, userLimit) {
           throw Error('이미 처리한 요청입니다.')
         if (db.prepare("SELECT 1 FROM calls WHERE status='pending'").get())
           throw Error('진행 중인 요청이 있습니다.')
+        if (recent.get(model, Date.now()-60_000).n >= 3) throw Error('모델별 분당 3회 한도입니다.')
         if (
           !Number.isSafeInteger(turnLimit) ||
           turnLimit < 1 ||
@@ -74,8 +91,8 @@ export function ledger(path, globalLimit, userLimit) {
         )
           throw Error('승인된 예산 또는 사용자 한도를 넘습니다.')
         db.prepare(
-          "INSERT INTO calls(id,actor,model,purpose,amount,status,elapsed,stage) VALUES (?,?,?,?,?,'pending',0,?)",
-        ).run(id, actor, model, purpose, amount, stage)
+          "INSERT INTO calls(id,actor,model,purpose,amount,status,elapsed,stage,created) VALUES (?,?,?,?,?,'pending',0,?,?)",
+        ).run(id, actor, model, purpose, amount, stage, Date.now())
         db.exec('COMMIT')
       } catch (e) {
         db.exec('ROLLBACK')

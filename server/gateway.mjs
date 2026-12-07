@@ -74,7 +74,7 @@ export function engine({
     const cached = accounting.read(actor, fp),
       amount = cached ? 0 : reserveCost(payload)
     if (replayOnly && !cached) throw Error('저장된 응답이 없습니다.')
-    const remaining = accounting.limits(actor, plan.id, stageLimit).remaining
+    const {remaining, spent, monthly, monthlyRemaining} = accounting.limits(actor, plan.id, stageLimit)
     const quote = randomUUID()
     if (amount && amount >= remaining)
       throw Error('호출 전 예상 상한이 잔여 예산보다 큽니다.')
@@ -93,6 +93,9 @@ export function engine({
       maxUsd: amount / 1e6,
       reused: Boolean(cached),
       remainingUsd: remaining / 1e6,
+      cumulativeUsd: spent / 1e6,
+      monthlyUsd: monthly / 1e6,
+      monthlyRemainingUsd: monthlyRemaining / 1e6,
     }
   }
   async function execute(actor, qid) {
@@ -172,6 +175,11 @@ function money(value) {
   const n = Number(value || 0)
   return Number.isFinite(n) && n > 0 ? Math.floor(n * 1e6) : 0
 }
+export function canUsePaid(env) {
+  return Boolean(env.OPENAI_API_KEY && env.BOOKCAFE_PAID_APPROVED === 'yes' &&
+    !env.CI && !env.GITHUB_ACTIONS && !env.NODE_TEST_CONTEXT && env.NODE_ENV !== 'test' &&
+    !/^(test|build|preview|prepublish|deploy)/.test(env.npm_lifecycle_event || ''))
+}
 export function labPlugin() {
   return {
     name: 'bookcafe-private-dialogue',
@@ -191,10 +199,7 @@ export function labPlugin() {
       const approvedModels = validatePlan(plan) ? plan.models : []
       const ready = Boolean(
         (replayOnly ||
-          (!env.CI &&
-            env.NODE_ENV !== 'test' &&
-            env.OPENAI_API_KEY &&
-            env.BOOKCAFE_PAID_APPROVED === 'yes')) &&
+          canUsePaid(env)) &&
           globalLimit &&
           userLimit &&
           Object.entries(operators).some(
@@ -237,7 +242,7 @@ export function labPlugin() {
           )
             return send(403, { error: '로컬 전용' })
           if (req.method === 'GET' && req.url === '/status')
-            return send(200, { enabled: ready, models: approvedModels })
+            return send(200, { enabled: ready, models: approvedModels, keyConfigured: Boolean(env.OPENAI_API_KEY) })
           if (
             req.method !== 'POST' ||
             req.headers.origin !== 'http://' + req.headers.host ||

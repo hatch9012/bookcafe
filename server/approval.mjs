@@ -6,7 +6,7 @@ export function validatePlan(p) {
     !p.id.match(/^[a-z0-9-]{1,64}$/) ||
     !Number.isFinite(p.usd) ||
     p.usd <= 0 ||
-    p.usd > 5
+    p.usd > 0.50
   )
     return false
   const list = (v, check) => Array.isArray(v) && v.length > 0 && v.every(check)
