@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { illustration, type Cafe } from '../domain/catalog'
 import { deliver, session, initial } from '../domain/dialogue'
-import { account, draft } from '../domain/library'
+import { account, draft, shelf } from '../domain/library'
 import { measure } from '../domain/events'
 export function Chat({ cafe }: { cafe: Cafe }) {
   const user = account()!,
@@ -10,6 +10,7 @@ export function Chat({ cafe }: { cafe: Cafe }) {
     [busy, pending] = useState(false),
     [status, notice] = useState(''),
     [agree, consent] = useState(false)
+  const [hideCards, setHideCards] = useState(s.state.hideStoryCards)
   const [shown, show] = useState(40)
   const controller = useRef<AbortController | null>(null),
     key = useRef(''),
@@ -29,7 +30,24 @@ export function Chat({ cafe }: { cafe: Cafe }) {
     notice('')
     if (!key.current) key.current = crypto.randomUUID()
     try {
-      await deliver(s, user.id, key.current, input.trim(), abort.signal)
+      await deliver(
+        s,
+        user.id,
+        key.current,
+        input.trim(),
+        abort.signal,
+        (topic) =>
+          shelf().find(
+            (book) =>
+              book.public &&
+              !book.sample &&
+              book.owner !== user.id &&
+              (!topic ||
+                [book.topic, book.title, book.text].some((value) =>
+                  value.includes(topic),
+                )),
+          )?.id,
+      )
       key.current = ''
       set('')
     } catch (e) {
@@ -62,6 +80,11 @@ export function Chat({ cafe }: { cafe: Cafe }) {
           <div key={t.key}>
             <p className="own">{t.input}</p>
             <p>{t.reply.message}</p>
+            {t.reply.storyId && !safe && !s.state.hideStoryCards && (
+              <a href={'#read/' + encodeURIComponent(t.reply.storyId)}>
+                추천된 공개 이야기 읽기
+              </a>
+            )}
           </div>
         ))}
         {busy && <p>답변을 준비하고 있어요…</p>}
@@ -116,11 +139,24 @@ export function Chat({ cafe }: { cafe: Cafe }) {
       <details>
         <summary>대화 관리</summary>
         <p>대화는 이 탭에만 남으며 새로고침하면 지워집니다.</p>
+        <label className="check">
+          <input
+            type="checkbox"
+            disabled={busy}
+            checked={hideCards}
+            onChange={(e) => {
+              s.state.hideStoryCards = e.target.checked
+              setHideCards(e.target.checked)
+            }}
+          />
+          이 대화에서 이야기 추천 받지 않기
+        </label>
         <button
           disabled={busy}
           onClick={() => {
             s.turns.length = 0
             s.state = initial()
+            setHideCards(false)
             set('')
             notice('대화 기록을 지웠어요.')
           }}

@@ -52,6 +52,10 @@ export function LiveChat({ cafe }: { cafe: Cafe }) {
       <h1>{cafe.owner}와 대화</h1>
       <small>개발자 실모델 검수 · {operator.model}</small>
       <p>{cafe.voice}</p>
+      <details>
+        <summary>긴급 지원</summary>
+        <a href="tel:119">한국 응급 구조 요청 · 119</a>
+      </details>
       <div className="thread" role="log">
         {rows.map(({ input, result }, i) => (
           <div key={i}>

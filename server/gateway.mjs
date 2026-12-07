@@ -40,6 +40,7 @@ export function engine({
       typeof r.input !== 'string' ||
       !r.input.trim() ||
       r.input.length > 4000 ||
+      typeof r.session !== 'string' ||
       !/^[-\w]{1,80}$/.test(r.session) ||
       typeof r.cards !== 'boolean' ||
       typeof r.requestId !== 'string' ||
@@ -59,6 +60,7 @@ export function engine({
       recent: [],
       updated: now,
     }
+    if (state.closed) throw Error('종료된 세션입니다. 새 대화를 시작하세요.')
     const payload = requestFor(r, state)
     payload.max_output_tokens = Math.min(
       payload.max_output_tokens,
@@ -74,7 +76,11 @@ export function engine({
     const cached = accounting.read(actor, fp),
       amount = cached ? 0 : reserveCost(payload)
     if (replayOnly && !cached) throw Error('저장된 응답이 없습니다.')
-    const {remaining, spent, monthly, monthlyRemaining} = accounting.limits(actor, plan.id, stageLimit)
+    const { remaining, spent, monthly, monthlyRemaining } = accounting.limits(
+      actor,
+      plan.id,
+      stageLimit,
+    )
     const quote = randomUUID()
     if (amount && amount >= remaining)
       throw Error('호출 전 예상 상한이 잔여 예산보다 큽니다.')
@@ -115,6 +121,8 @@ export function engine({
         revision: q.revision + 1,
         updated: Date.now(),
         memory: reply.memory,
+        closed: reply.type === 'CT-16',
+        questions: /[?？]/.test(reply.message) ? (old?.questions ?? 0) + 1 : 0,
         recent: [
           ...(old?.recent ?? []),
           { user: q.r.input.slice(0, 700), host: reply.message.slice(0, 700) },
@@ -153,6 +161,21 @@ export function engine({
       const reply = decode(raw, q.r)
       const receipt = {
         ...reply,
+        variables: [
+          ...reply.variables,
+          {
+            id: 'VAR-10',
+            value: String(
+              /[?？]/.test(reply.message) ? (old?.questions ?? 0) + 1 : 0,
+            ),
+          },
+          { id: 'VAR-13', value: reply.card === 'none' ? 'none' : 'verified' },
+          {
+            id: 'VAR-18',
+            value: JSON.stringify({ synthetic: true, sampleCards: q.r.cards }),
+          },
+          { id: 'VAR-20', value: reply.type === 'CT-16' ? 'closed' : 'active' },
+        ],
         usage,
         elapsed,
         model: q.r.model,
@@ -176,9 +199,17 @@ function money(value) {
   return Number.isFinite(n) && n > 0 ? Math.floor(n * 1e6) : 0
 }
 export function canUsePaid(env) {
-  return Boolean(env.OPENAI_API_KEY && env.BOOKCAFE_PAID_APPROVED === 'yes' &&
-    !env.CI && !env.GITHUB_ACTIONS && !env.NODE_TEST_CONTEXT && env.NODE_ENV !== 'test' &&
-    !/^(test|build|preview|prepublish|deploy)/.test(env.npm_lifecycle_event || ''))
+  return Boolean(
+    env.OPENAI_API_KEY &&
+      env.BOOKCAFE_PAID_APPROVED === 'yes' &&
+      !env.CI &&
+      !env.GITHUB_ACTIONS &&
+      !env.NODE_TEST_CONTEXT &&
+      env.NODE_ENV !== 'test' &&
+      !/^(test|build|preview|prepublish|deploy)/.test(
+        env.npm_lifecycle_event || '',
+      ),
+  )
 }
 export function labPlugin() {
   return {
@@ -198,8 +229,7 @@ export function labPlugin() {
       const replayOnly = env.BOOKCAFE_REPLAY_ONLY === 'yes'
       const approvedModels = validatePlan(plan) ? plan.models : []
       const ready = Boolean(
-        (replayOnly ||
-          canUsePaid(env)) &&
+        (replayOnly || canUsePaid(env)) &&
           globalLimit &&
           userLimit &&
           Object.entries(operators).some(
@@ -242,7 +272,11 @@ export function labPlugin() {
           )
             return send(403, { error: '로컬 전용' })
           if (req.method === 'GET' && req.url === '/status')
-            return send(200, { enabled: ready, models: approvedModels, keyConfigured: Boolean(env.OPENAI_API_KEY) })
+            return send(200, {
+              enabled: ready,
+              models: approvedModels,
+              keyConfigured: Boolean(env.OPENAI_API_KEY),
+            })
           if (
             req.method !== 'POST' ||
             req.headers.origin !== 'http://' + req.headers.host ||

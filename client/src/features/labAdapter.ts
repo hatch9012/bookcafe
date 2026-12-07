@@ -79,7 +79,53 @@ export function runMock(r: Request, seed?: Context): Result {
     type: reply.type,
     policies: [reply.policy],
     variables: [
-      { id: 'VAR-01', value: reply.state.flow.phase },
+      {
+        id: 'VAR-01',
+        value:
+          reply.state.flow.phase === 'opening'
+            ? 'smalltalk'
+            : reply.state.flow.phase,
+      },
+      {
+        id: 'VAR-02',
+        value:
+          (
+            {
+              'CT-08': 'advice',
+              'CT-09': 'vent',
+              'CT-14': 'information',
+              'CT-01': 'casual',
+            } as Record<string, string>
+          )[reply.type] ?? 'unknown',
+      },
+      {
+        id: 'VAR-06',
+        value: JSON.stringify({
+          detail: reply.state.flow.detail,
+          turn: reply.state.flow.topicTurn,
+        }),
+      },
+      {
+        id: 'VAR-08',
+        value: reply.state.listen
+          ? 'listen'
+          : reply.type === 'CT-08'
+            ? 'advice'
+            : 'unknown',
+      },
+      {
+        id: 'VAR-09',
+        value: reply.state.noQuestions ? 'fewer_questions' : 'default',
+      },
+      { id: 'VAR-11', value: String(reply.type === 'CT-11') },
+      { id: 'VAR-12', value: reply.state.approvedMemory ? 'relevant' : 'none' },
+      {
+        id: 'VAR-13',
+        value: reply.state.search === 'verified' ? 'verified' : 'none',
+      },
+      { id: 'VAR-14', value: reply.state.safety ? 'concern' : 'unknown' },
+      { id: 'VAR-19', value: JSON.stringify(reply.state.flow.recent) },
+      { id: 'VAR-20', value: reply.state.closed ? 'closed' : 'active' },
       { id: 'VAR-05', value: reply.state.flow.topic || 'unknown' },
       { id: 'VAR-10', value: String(reply.state.questions) },
       { id: 'VAR-17', value: String(reply.state.quota) },

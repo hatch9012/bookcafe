@@ -30,3 +30,59 @@ test('대화 소재 요청 → 빈 맥락 정정 → 재질문', async ({ page }
   expect(externalRequests).toEqual([])
   expect(errors).toEqual([])
 })
+
+test('TC-14/26 공개 이야기 추천 후 공개 철회', async ({ page }, info) => {
+  await page.goto('./#talk')
+  await page.getByLabel('익명 닉네임').fill('카드 검수')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: '체험 입장' }).click()
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'bookcafe.demo.library.v1',
+      JSON.stringify({
+        books: [
+          {
+            id: 'private',
+            public: false,
+            title: '비공개',
+            owner: 'guest',
+            topic: '산책',
+            text: '',
+          },
+          {
+            id: 'qa-public',
+            public: true,
+            title: '산책길 메모',
+            owner: 'guest',
+            topic: '산책',
+            text: '어제 걸은 길',
+            author: '합성 손님',
+            share: false,
+            revision: 1,
+            sample: false,
+          },
+        ],
+        notes: [],
+        reports: [],
+        blocked: [],
+      }),
+    )
+  })
+  await page
+    .getByLabel('내 메시지')
+    .fill('산책을 좋아하는 다른 손님의 경험이 궁금해요')
+  await page.getByRole('button', { name: '전송', exact: true }).click()
+  const card = page.getByRole('link', { name: '추천된 공개 이야기 읽기' })
+  await expect(card).toHaveAttribute('href', '#read/qa-public')
+  await page.screenshot({ path: info.outputPath('public-card.png') })
+  await page.evaluate(() => {
+    const key = 'bookcafe.demo.library.v1'
+    const db = JSON.parse(localStorage.getItem(key)!)
+    db.books[1].public = false
+    localStorage.setItem(key, JSON.stringify(db))
+  })
+  await card.click()
+  await expect(
+    page.getByRole('heading', { name: '책을 열 수 없어요' }),
+  ).toBeVisible()
+})

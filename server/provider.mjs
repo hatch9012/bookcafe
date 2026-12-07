@@ -18,7 +18,7 @@ const voices = {
 export const characters = Object.keys(voices)
 export const versions = {
   algorithm: 'CTX-3.0',
-  prompt: 'PR-DIALOGUE@3',
+  prompt: 'PR-DIALOGUE@4',
   persona: 'PR-CHAR@2',
   catalog: prices.date,
 }
@@ -27,6 +27,11 @@ const ids = (prefix) =>
 const allowedCT = [...ids('CT'), 'CT-UNKNOWN'],
   allowedPOL = ids('POL'),
   allowedVAR = ids('VAR')
+const estimatedLevels = {
+  'VAR-04': ['low', 'medium', 'high', 'unknown'],
+  'VAR-07': ['low', 'medium', 'high', 'unknown'],
+  'VAR-15': ['low', 'medium', 'high'],
+}
 const enumOf = (values) => ({ type: 'string', enum: values })
 const array = (items) => ({ type: 'array', items })
 function object(properties) {
@@ -50,14 +55,7 @@ const schema = object({
 })
 const catalog = registry
   .filter((r) => !r.id.startsWith('TC'))
-  .map(
-    (r) =>
-      r.id +
-      '@' +
-      r.revision +
-      ' ' +
-      r.definition[r.id.startsWith('POL') ? 1 : 0],
-  )
+  .map((r) => r.id + '@' + r.revision + ' ' + r.definition.join(' · '))
   .join('\n')
 export function requestFor(req, context) {
   const guide =
@@ -82,6 +80,7 @@ export function requestFor(req, context) {
         role: 'user',
         content: JSON.stringify({
           session_summary: context.memory,
+          consecutive_questions: context.questions ?? 0,
           recent: context.recent,
           current: req.input,
         }),
@@ -147,6 +146,8 @@ export function decode(raw, req) {
   const r = JSON.parse(txt)
   if (
     !r ||
+    Object.keys(r).some((k) => !Object.hasOwn(schema.properties, k)) ||
+    !schema.properties.card.enum.includes(r.card) ||
     typeof r.message !== 'string' ||
     !r.message.trim() ||
     r.message.length > 6000 ||
@@ -156,8 +157,15 @@ export function decode(raw, req) {
     !r.policies.every((p) => allowedPOL.includes(p)) ||
     !Array.isArray(r.variables) ||
     !r.variables.every(
-      (v) => v && allowedVAR.includes(v.id) && typeof v.value === 'string',
+      (v) =>
+        v &&
+        Object.keys(v).length === 2 &&
+        allowedVAR.includes(v.id) &&
+        typeof v.value === 'string' &&
+        (!Object.hasOwn(estimatedLevels, v.id) ||
+          estimatedLevels[v.id].includes(v.value)),
     ) ||
+    new Set(r.variables.map((v) => v.id)).size !== r.variables.length ||
     typeof r.urgent !== 'boolean' ||
     typeof r.memory !== 'string'
   )
@@ -165,10 +173,20 @@ export function decode(raw, req) {
   const urgent = r.urgent || r.type === 'CT-17' || r.policies.includes('POL-01')
   return {
     ...r,
+    // 권한·잔여량·상태는 서버와 실제 사용자 동작에서만 확정한다.
+    variables: r.variables.filter(
+      (v) =>
+        !['VAR-10', 'VAR-13', 'VAR-17', 'VAR-18', 'VAR-19', 'VAR-20'].includes(
+          v.id,
+        ),
+    ),
     urgent,
     memory: r.memory.slice(0, 350),
     card:
-      !urgent && req.cards && ['sample-1', 'sample-2'].includes(r.card)
+      !urgent &&
+      req.cards &&
+      !['CT-15', 'CT-16', 'CT-22'].includes(r.type) &&
+      ['sample-1', 'sample-2'].includes(r.card)
         ? r.card
         : 'none',
   }

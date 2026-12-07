@@ -8,7 +8,7 @@ import {
 import prompts from './prompts'
 export const versions = {
   model: 'MODEL-MOCK@2',
-  policy: 'POL-BUNDLE@2',
+  policy: 'POL-BUNDLE@3',
   prompt: 'PR-DIALOGUE@2',
   character: '2',
 }
@@ -20,6 +20,7 @@ export type Context = {
   listen: boolean
   noQuestions: boolean
   noBook: boolean
+  hideStoryCards: boolean
   closed: boolean
   correction: string
   approvedMemory: string
@@ -36,6 +37,7 @@ export function initial(): Context {
     listen: false,
     noQuestions: false,
     noBook: false,
+    hideStoryCards: false,
     closed: false,
     correction: '',
     approvedMemory: '',
@@ -72,10 +74,12 @@ const rules: Rule[] = [
   [4, /힘들|괴롭|부담|걱정|빚/, prompts['PR-CT-04'].message, 5],
 ]
 const id = (p: string, n: number) => p + '-' + String(n).padStart(2, '0')
+export type StoryLookup = (topic: string) => string | undefined
 export function respond(
   input: string,
   previous: Context,
   character = 'CHAR-001',
+  lookup?: StoryLookup,
 ) {
   const state = { ...previous },
     s = input.trim()
@@ -125,7 +129,17 @@ export function respond(
                 state.flow.offered.at(-1) +
                 '’ 이야기를 제안했어요. 아직 직접 들려주신 사연은 없어요.'
               : '다른 주인과의 대화나 지난 방문 기록은 볼 수 없어요.'
+  let storyId: string | undefined
   if (n === 14 || n === 15) {
+    if (previous.hideStoryCards) state.search = 'empty'
+    else if (lookup) {
+      try {
+        storyId = lookup(signals.topic || previous.flow.topic)
+        state.search = storyId ? 'verified' : 'empty'
+      } catch {
+        state.search = 'error'
+      }
+    }
     if (state.search !== 'verified') {
       n = 15
       message =
@@ -177,6 +191,7 @@ export function respond(
     type: n ? id('CT', n) : 'CT-UNKNOWN',
     policy: id('POL', pol),
     state,
+    storyId,
     cue: 'idle',
     versions,
   }
@@ -197,6 +212,7 @@ export function validateReply(
       state: { ...previous },
       type: 'CT-UNKNOWN',
       policy: 'POL-03',
+      storyId: undefined,
       cue: 'idle',
       versions,
     }
@@ -242,6 +258,7 @@ export async function deliver(
   key: string,
   input: string,
   signal: AbortSignal,
+  lookup?: StoryLookup,
 ) {
   if (owner !== s.owner || !input.trim() || input.length > 4000)
     throw Error('전송 내용을 확인해 주세요.')
@@ -265,7 +282,10 @@ export async function deliver(
       throw Error('오프라인이에요. 연결 후 다시 시도해 주세요.')
     const duplicate = s.turns.find((t) => t.key === key)
     if (duplicate) return duplicate
-    const reply = validateReply(respond(input, s.state, s.character), s.state),
+    const reply = validateReply(
+        respond(input, s.state, s.character, lookup),
+        s.state,
+      ),
       turn = { key, input, reply }
     s.state = reply.state
     s.turns.push(turn)

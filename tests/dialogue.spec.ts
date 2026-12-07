@@ -209,3 +209,30 @@ test('주인 제안과 사용자가 말한 사실을 구분하고, 정정한 세
   expect(turns[2].message).toContain('금요일')
   expect(turns[3].message).toContain('금요일')
 })
+
+test('공개 이야기 조회는 요청 시에만 실행하고 거절·안전·장애를 구분', () => {
+  const input = '다른 손님 경험을 읽고 싶어요'
+  let calls = 0
+  const find = () => {
+    calls++
+    return 'book'
+  }
+  expect(
+    respond(input, { ...initial(), hideStoryCards: true }, 'CHAR-001', find)
+      .storyId,
+  ).toBeUndefined()
+  expect(
+    respond('지금 당장 위험해요. ' + input, initial(), 'CHAR-001', find)
+      .storyId,
+  ).toBeUndefined()
+  expect(
+    respond('안녕하세요', initial(), 'CHAR-001', find).storyId,
+  ).toBeUndefined()
+  expect(calls).toBe(0)
+  expect(respond(input, initial(), 'CHAR-001', find).storyId).toBe('book')
+  expect(
+    respond(input, initial(), 'CHAR-001', () => {
+      throw Error('storage')
+    }).state.search,
+  ).toBe('error')
+})
