@@ -49,10 +49,14 @@
       ><button id="export">JSON 내보내기</button>
     </div>
     <div id="history"></div>
+    <section aria-labelledby="analysis-title">
+      <h2 id="analysis-title">대화 기록 분석</h2>
+      <p id="summary"></p>
+      <button id="copy" disabled>원문과 분석 복사</button>
+      <textarea id="report" rows="9" aria-label="복사용 대화 기록" readonly hidden></textarea>
+    </section>
     <small
-      >대화와 의견은 저장을 누른 기기에 보관합니다. 전송한 메시지와 최근 맥락은
-      모델 제공자에게 전달됩니다. 이 화면을 새로 고치기 전 필요한 기록을
-      저장하세요.</small
+      >대화와 검수 의견은 이 브라우저에 자동 저장합니다. 임시 주소가 바뀌기 전에 필요한 기록을 복사하거나 JSON으로 내보내세요. 실제 메시지를 전송하면 최근 맥락이 모델 제공자에게 전달됩니다.</small
     >
     <p>
       <a href="https://hatch9012.github.io/bookcafe/" rel="noreferrer"

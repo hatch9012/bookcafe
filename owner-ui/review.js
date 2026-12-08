@@ -52,7 +52,7 @@ function controls() {
     state.availableUsd > 0
   byId('submit').disabled =
     blocked || archived || !allowed || !byId('input').value.trim()
-  byId('submit').textContent = quote
+  byId('submit').textContent = state && !state.enabled ? '실제 전송은 예산 승인 후 열립니다' : quote
     ? '견적 확인 · 실제 메시지 전송'
     : '보내기 전 견적 확인'
   byId('input').disabled = blocked || archived
@@ -85,7 +85,43 @@ function controls() {
     )
   }
 }
+function summary() {
+  if (!turns.length) return '대화가 쌓이면 턴 수, 질문이 포함된 답변, 검수 표시와 응답 시간을 볼 수 있어요.'
+  const questions = turns.filter(t => /[?？]/.test(t.message)).length
+  const flagged = turns.filter(t => t.flag).length
+  const elapsed = Math.round(turns.reduce((total,t) => total + t.elapsed, 0) / turns.length)
+  return [turns.length + '턴', '물음표 포함 응답 ' + questions + '개', '문제 표시 ' + flagged + '개', '평균 응답 ' + elapsed + 'ms'].join(' · ')
+}
+function report() {
+  return [summary(), ...turns.map((t, i) => [
+    (i + 1) + '턴 · ' + t.model + ' · ' + t.versions.prompt,
+    '사용자: ' + t.input, 'AI: ' + t.message,
+    [t.type, t.strategy_id, ...t.skill_ids].join(' · '),
+    '입력 ' + t.usage.input + ' / 출력 ' + t.usage.output + ' / 캐시 ' + t.usage.cached + '토큰 · ' + t.elapsed + 'ms',
+    t.flag ? '문제 응답으로 표시' : '', t.note ? '검수 의견: ' + t.note : ''
+  ].filter(Boolean).join('\n'))].join('\n\n')
+}
+function updateSummary() {
+  text('summary', summary())
+  byId('copy').disabled = !turns.length
+  byId('report').hidden = true
+}
+byId('copy').onclick = async () => {
+  const value = report()
+  try {
+    await navigator.clipboard.writeText(value)
+    message('원문과 분석을 복사했습니다.')
+  } catch {
+    const field = byId('report')
+    field.value = value
+    field.hidden = false
+    field.focus()
+    field.select()
+    message('선택된 기록을 길게 눌러 복사하세요.')
+  }
+}
 function draw() {
+  updateSummary()
   const chat = byId('chat')
   chat.replaceChildren()
   for (const turn of turns) {
@@ -132,13 +168,13 @@ function draw() {
     const flag = element('input')
     flag.type = 'checkbox'
     flag.checked = !!turn.flag
-    flag.onchange = () => (turn.flag = flag.checked)
+    flag.onchange = () => { turn.flag = flag.checked; saveRecord(); updateSummary() }
     const label = element('label', '문제 응답 표시')
     label.prepend(flag)
     const note = element('textarea')
     note.value = turn.note || ''
     note.setAttribute('aria-label', '검수 의견')
-    note.oninput = () => (turn.note = note.value)
+    note.oninput = () => { turn.note = note.value; saveRecord(); updateSummary() }
     feedback.append(element('summary', '검수 의견'), label, note)
     section.append(info, feedback)
     chat.append(section)
@@ -234,6 +270,7 @@ byId('compose').onsubmit = async (event) => {
         flag: false,
         note: '',
       })
+      saveRecord()
       state = value.status
       byId('input').value = ''
       invalidate()
@@ -253,15 +290,16 @@ byId('compose').onsubmit = async (event) => {
 function snapshot() {
   return { session, character, model, at: new Date().toISOString(), turns }
 }
-byId('save').onclick = () => {
+function saveRecord(notify = false) {
   try {
     const list = records().filter((r) => r.session !== session)
     localStorage.setItem(storage, JSON.stringify([snapshot(), ...list]))
-    message('대화 원문과 의견을 이 기기에 저장했습니다.')
+    if (notify) message('대화 원문과 의견을 이 기기에 저장했습니다.')
   } catch {
     message('저장 공간을 확인하거나 JSON으로 내보내세요.')
   }
 }
+byId('save').onclick = () => saveRecord(true)
 byId('load').onclick = () => {
   try {
     const list = records(),

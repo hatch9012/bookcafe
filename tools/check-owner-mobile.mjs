@@ -87,7 +87,12 @@ try {
         .getByLabel('검수 의견', { exact: true })
         .last()
         .fill('흐름 검수')
-      await page.click('#save')
+      await expect(page.locator('#summary')).toContainText('문제 표시 1개')
+      await page.evaluate(() => Object.defineProperty(navigator,'clipboard',{value:undefined, configurable:true}))
+      await page.click('#copy')
+      await expect(page.locator('#report')).toBeVisible()
+      expect(await page.inputValue('#report')).toContain('검수 의견: 흐름 검수')
+      expect(await page.inputValue('#report')).toContain('사용자: 오늘 함께 읽은 책')
       const downloaded = page.waitForEvent('download')
       await page.click('#export')
       expect((await downloaded).suggestedFilename()).toContain(
