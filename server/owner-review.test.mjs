@@ -13,13 +13,13 @@ test('개인 검수 인증·예산 잠금·수동 전송·재사용 차단', asy
         const reply = {
           message: '검수용 응답입니다.',
           type: 'CT-02',
-          policies: ['POL-02'],
-          variables: [],
+          policies: [],
+          variables: [{id:'VAR-01',value:'uncertain'},{id:'VAR-01',value:'uncertain'}],
           memory: '',
           urgent: false,
           card: 'none',
           strategy_id: 'DS-02',
-          skill_ids: ['CS-02'],
+          skill_ids: [],
         }
         return {
           status: 'completed',

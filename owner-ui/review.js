@@ -282,6 +282,8 @@ byId('compose').onsubmit = async (event) => {
           usd(quote.remainingUsd),
       )
     } else {
+      message('메시지를 전송했습니다. 주인의 답변을 기다리는 중입니다…')
+      byId('notice').scrollIntoView({block:'nearest'})
       const value = await api('/send', { quote: quote.quote })
       turns.push({
         ...value.result,
@@ -292,14 +294,17 @@ byId('compose').onsubmit = async (event) => {
         note: '',
       })
       saveRecord()
+      message('답변이 도착했습니다.')
       state = value.status
       byId('input').value = ''
       invalidate()
       draw()
+      byId('chat').lastElementChild?.scrollIntoView({block:'start'})
     }
   } catch (error) {
     invalidate()
     message(error.message)
+    byId('notice').scrollIntoView({block:'center'})
     try {
       state = await api('/state')
     } catch {}

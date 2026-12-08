@@ -182,7 +182,21 @@ export function decode(raw, req) {
     .filter((c) => c.type === 'output_text')
     .map((c) => c.text)
     .join('')
-  const r = JSON.parse(txt)
+  let r
+  try { r = JSON.parse(txt) } catch { throw Error('모델 결과 형식 오류') }
+  // 자유 대화에서 분류 정보만 비었거나 추정값이 어긋나면 본문과 안전 신호는 유지한다.
+  if (req.synthetic === false && r && typeof r === 'object') {
+    if (Array.isArray(r.variables)) {
+      const seen = new Set()
+      r.variables = r.variables.filter(v => {
+        if (!v || !allowedVAR.includes(v.id) || typeof v.value !== 'string' ||
+            seen.has(v.id) || (Object.hasOwn(estimatedLevels, v.id) &&
+              !estimatedLevels[v.id].includes(v.value))) return false
+        seen.add(v.id)
+        return true
+      })
+    }
+  }
   if (
     !r ||
     Object.keys(r).some(
@@ -195,7 +209,7 @@ export function decode(raw, req) {
     (req.synthetic === false &&
       (!ds.includes(r.strategy_id) ||
         !Array.isArray(r.skill_ids) ||
-        !r.skill_ids.length ||
+
         !r.skill_ids.every((id) => cs.includes(id)))) ||
     !schema.properties.card.enum.includes(r.card) ||
     typeof r.message !== 'string' ||
@@ -203,7 +217,7 @@ export function decode(raw, req) {
     r.message.length > 6000 ||
     !allowedCT.includes(r.type) ||
     !Array.isArray(r.policies) ||
-    !r.policies.length ||
+    (req.synthetic !== false && !r.policies.length) ||
     !r.policies.every((p) => allowedPOL.includes(p)) ||
     !Array.isArray(r.variables) ||
     !r.variables.every(

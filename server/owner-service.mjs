@@ -166,6 +166,12 @@ export function ownerServer({
         status: status(),
       })
     } catch (e) {
+      const deliveryErrors = {
+        '모델 응답 미완료': '모델이 답변 작성을 끝내지 못했습니다. 자동 재전송하지 않았습니다.',
+        '모델 결과 형식 오류': '모델이 응답했지만 답변 형식을 읽을 수 없었습니다. 자동 재전송하지 않았습니다.',
+        '모델 응답에 거절된 질문이 포함되었습니다.': '모델이 거절하신 질문을 다시 포함해 답변을 표시하지 않았습니다.',
+      }
+      if (Object.hasOwn(deliveryErrors, e.message)) return send(422, {error: deliveryErrors[e.message]})
       const message =
         typeof e.message === 'string' &&
         /한도|예산|맥락|견적|진행 중|정산|중복|만료|이미 처리|모델·목적|종료된 세션/.test(
