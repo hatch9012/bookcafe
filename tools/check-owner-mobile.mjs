@@ -35,7 +35,7 @@ const adapter = {
 }
 const server = ownerServer({
   origin,
-  owner: 'test-owner',
+  password: 'fixture-secret',
   approved: true,
   adapter,
   accounting: db,
@@ -53,7 +53,7 @@ try {
     try {
       const page = await browser.newPage({
         viewport: { width, height: 812 },
-        extraHTTPHeaders: { 'Tailscale-User-Login': 'test-owner' },
+        httpCredentials: { username: 'review', password: 'fixture-secret', origin },
       })
       const errors = []
       page.on('pageerror', (e) => errors.push(e.message))

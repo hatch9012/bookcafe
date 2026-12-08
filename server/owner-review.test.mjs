@@ -36,7 +36,7 @@ test('개인 검수 인증·예산 잠금·수동 전송·재사용 차단', asy
     }
     const origin = 'https://home.example.ts.net:8443'
     const server = ownerServer({
-      owner: 'tester',
+      password: 'fixture-secret',
       origin,
       accounting: db,
       approved,
@@ -50,7 +50,7 @@ test('개인 검수 인증·예산 잠금·수동 전송·재사용 차단', asy
     })
     const url = 'http://127.0.0.1:' + server.address().port
     const headers = {
-      'tailscale-user-login': 'tester',
+      authorization: 'Basic ' + Buffer.from('review:fixture-secret').toString('base64'),
       origin,
       'content-type': 'application/json',
     }
@@ -61,8 +61,8 @@ test('개인 검수 인증·예산 잠금·수동 전송·재사용 차단', asy
         body: JSON.stringify(body),
       })
     for (const path of ['/', '/state', '/review.js', '/send']) {
-      for (const headers of [{}, { 'tailscale-user-login': 'other' }])
-        assert.equal((await fetch(url + path, { headers })).status, 403)
+      for (const headers of [{}, { 'tailscale-user-login': 'tester' }, { authorization: 'Basic invalid' }])
+        assert.equal((await fetch(url + path, { headers })).status, 401)
     }
     assert.equal((await fetch(url + '/.env', { headers })).status, 404)
     const state = await (await fetch(url + '/state', { headers })).json()

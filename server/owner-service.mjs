@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { engine } from './gateway.mjs'
@@ -30,7 +31,7 @@ const resources = new Map(
   ]),
 )
 export function ownerServer({
-  owner,
+  password,
   origin,
   accounting,
   key,
@@ -38,6 +39,9 @@ export function ownerServer({
   adapter,
   plan = ownerPlan,
 }) {
+  if (!password) throw Error('검수자 인증 설정이 필요합니다.')
+  const digest = value => createHash('sha256').update(value).digest()
+  const expected = digest('Basic ' + Buffer.from('review:' + password).toString('base64'))
   const service = approved
     ? engine({ accounting, key, adapter, plan, ownerReview: true })
     : null
@@ -67,12 +71,11 @@ export function ownerServer({
       'Content-Security-Policy',
       "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
     )
-    if (
-      req.socket.remoteAddress !== '127.0.0.1' ||
-      !owner ||
-      req.headers['tailscale-user-login'] !== owner
-    )
-      return send(403, { error: '검수자 계정으로 접속해 주세요.' })
+    if (req.socket.remoteAddress !== '127.0.0.1' ||
+        !timingSafeEqual(expected, digest(req.headers.authorization || ''))) {
+      res.setHeader('WWW-Authenticate', 'Basic realm="Bookcafe review", charset="UTF-8"')
+      return send(401, { error: '검수자 로그인이 필요합니다.' })
+    }
     const page = resources.get(req.url)
     if (page && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': page.mime + '; charset=utf-8' })
@@ -84,7 +87,7 @@ export function ownerServer({
       return send(404, { error: '없는 경로입니다.' })
     if (
       req.method !== 'POST' ||
-      req.headers.origin !== origin ||
+      req.headers.origin !== (typeof origin === 'function' ? origin() : origin) ||
       req.headers['content-type'] !== 'application/json'
     )
       return send(403, { error: '동일 출처만 허용합니다.' })
