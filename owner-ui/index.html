@@ -51,6 +51,9 @@
     <div id="history"></div>
     <section aria-labelledby="analysis-title">
       <h2 id="analysis-title">대화 기록 분석</h2>
+      <details><summary>이전 대화 JSON 재분석</summary>
+      <label>검수 기록 선택<input id="auditFile" type="file" accept="application/json,.json"></label>
+      <p>이 기기에서 이전 답변을 새 정책으로 분석합니다.</p><div id="auditResult" role="status"></div></details>
       <p id="summary"></p>
       <button id="copy" disabled>원문과 분석 복사</button>
       <textarea id="report" rows="9" aria-label="복사용 대화 기록" readonly hidden></textarea>

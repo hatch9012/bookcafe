@@ -1,3 +1,4 @@
+import { sourceCard } from '../client/src/domain/sourceCards.ts'
 import prices from '../client/src/domain/models.json' with { type: 'json' }
 import registry from '../client/src/domain/registry.json' with { type: 'json' }
 import {
@@ -7,7 +8,8 @@ import {
   relatedIds,
 } from '../client/src/domain/strategy.mjs'
 import strategyCatalog from '../client/src/domain/strategyCatalog.json' with { type: 'json' }
-export const ownerPrompt = 'PR-OWNER@1'
+export const ownerPrompt = 'PR-OWNER@2'
+export const ownerAlgorithm = 'CTX-3.1/ENG@1'
 export const models = prices.models
 export const purposes = {
   chat: '대화하기',
@@ -97,10 +99,14 @@ export function requestFor(
       guide,
       voices[req.character],
       purposes[req.purpose],
-      instructionsFor(choice),
+      ...(req.synthetic === false ? [] : [instructionsFor(choice)]),
       ...(req.synthetic === false
         ? [
             '자유 대화다. 선택기 결과는 참고용이다. 현재 발화와 정정에 근거해 자연스러운 한국어 답변을 스스로 구성하고, 실제 사용한 전략과 기술을 분류한다. 질문 거절·종료·안전과 권한 정책은 유지한다.',
+            'ENG 판단 근거: ' + choice.reason + '. DS/CS는 선택 가능한 기술이다. 먼저 상대의 뜻에 맞는 본문을 쓴 다음 실제 사용한 기술을 기록한다. 소재 없음·질문 거부·방식 불만은 종료가 아니다. 질문을 거절하면 해당 질문을 멈추고 공개나 개인 경험을 요구하지 않는다. 명확한 종료와 위기 지원을 우선한다.',
+            '처음에는 방문자가 할 수 있는 일을 한 문장으로 설명하고 곧바로 작은 장면을 보여준다. 안내를 이미 했다면 반복하지 않는다. 소극적이면 주인이 일상 관찰 또는 책에 대한 관점을 한 가지 먼저 건넨다. 직전 host의 소재를 되풀이하지 않는다. 응답을 요구하는 말로 매번 끝내지 않는다. 불만에는 무엇을 바꿀지 짧게 인정하고 같은 턴에 그 방식으로 실제 대화를 한다.',
+            '검증된 이야기는 제공된 출처에 한해 사용한다. 손님 공개 이야기를 원하면 공개 책장으로 안내한다. 공개 동의와 원문이 확인되지 않은 실제 손님 사연을 지어내거나 예시 작품을 실제 사연으로 소개하지 않는다.',
+            ...(['orient','host-lead','host-request'].includes(choice.engagement) && !choice.state.cardsDeclined ? [sourceCard('book-alice')].filter(Boolean).map(c=>'짧은 책 이야기 선택 자료: '+c.source+' / '+c.text) : []),
             strategyCatalog.map((i) => i.id + ' ' + i.name).join(' / '),
           ]
         : []),

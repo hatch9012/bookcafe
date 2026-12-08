@@ -4,17 +4,17 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { engine } from './gateway.mjs'
-import { models, versions, ownerPrompt } from './provider.mjs'
+import { models, versions, ownerPrompt, ownerAlgorithm } from './provider.mjs'
 
 // 단계 ID는 재시작·새 대화·기기 변경 시에도 유지한다.
 export const ownerPlan = Object.freeze({
-  id: 'owner-luna-first',
-  usd: 0.5,
+  id: 'owner-eng-v1',
+  usd: 0.02,
   models: ['gpt-6-luna'],
   cases: ['free'],
   purposes: ['chat'],
-  calls: 100,
-  callsPerModel: 100,
+  calls: 6,
+  callsPerModel: 6,
   inputTokens: 16000,
   outputTokens: 600,
 })
@@ -34,7 +34,7 @@ const resources = new Map(
 )
 const mockBundle = buildSync({
   stdin: {
-    contents: "export { initial, respond } from './dialogue.ts'",
+    contents: "export { initial, respond } from './dialogue.ts'; export {reviewExport} from './engagement.mjs'",
     resolveDir: fileURLToPath(new URL('../client/src/domain/', import.meta.url))
   },
   bundle: true, format: 'esm', platform: 'browser', write: false,
@@ -63,7 +63,7 @@ export function ownerServer({
       enabled: !!service,
       models: Object.keys(models),
       allowed: plan.models,
-      versions: { ...versions, prompt: ownerPrompt },
+      versions: { ...versions, prompt: ownerPrompt, algorithm: ownerAlgorithm },
       totalCalls: plan.calls,
       usedCalls: totals.stageCalls,
       usedUsd: totals.stageSpent / 1e6,
@@ -161,7 +161,7 @@ export function ownerServer({
       return send(200, {
         result: {
           ...result,
-          versions: { ...result.versions, prompt: ownerPrompt },
+          versions: { ...result.versions, prompt: ownerPrompt, algorithm: ownerAlgorithm },
         },
         status: status(),
       })

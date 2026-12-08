@@ -12,7 +12,7 @@ test('개인 검수 인증·예산 잠금·수동 전송·재사용 차단', asy
         calls++
         const reply = {
           message: '검수용 응답입니다.',
-          type: 'CT-02',
+          type: 'CT-16',
           policies: [],
           variables: [{id:'VAR-01',value:'uncertain'},{id:'VAR-01',value:'uncertain'}],
           memory: '',
@@ -96,6 +96,9 @@ test('개인 검수 인증·예산 잠금·수동 전송·재사용 차단', asy
     const result = await (await post('/send', { quote: quote.quote })).json()
     assert.equal(result.result?.strategy_id, 'DS-02', JSON.stringify(result))
     assert.equal(result.status.usedCalls, 1)
+    assert.equal(result.result.audit.reportedCT, 'CT-16')
+    assert.equal(result.result.audit.closed, false)
+    assert.equal((await post('/quote',{...body,input:'다음 이야기도 해줘',previousTurns:1,requestId:'b'})).status,200)
     assert.equal((await post('/send', { quote: quote.quote })).status, 400)
     assert.equal((await post('/quote', body)).status, 400)
     assert.equal(calls, 1)

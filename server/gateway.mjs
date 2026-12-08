@@ -1,3 +1,4 @@
+import { ownerChoice, auditTurn } from '../client/src/domain/engagement.mjs'
 import { randomUUID, createHash, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -70,7 +71,7 @@ export function engine({
     if (ownerReview && r.previousTurns !== state.revision)
       throw Error('세션 맥락이 만료됐거나 달라졌습니다. 새 대화를 시작하세요.')
     if (state.closed) throw Error('종료된 세션입니다. 새 대화를 시작하세요.')
-    const strategy = chooseStrategy(r.input, state.social, 0, state.questions)
+    const strategy = ownerReview ? ownerChoice(r.input, state.social, state.questions) : chooseStrategy(r.input, state.social, 0, state.questions)
     const payload = requestFor(r, state, strategy)
     payload.max_output_tokens = Math.min(
       payload.max_output_tokens,
@@ -133,7 +134,7 @@ export function engine({
         updated: Date.now(),
         memory: reply.memory,
         social: reply.strategy?.state,
-        closed: reply.type === 'CT-16',
+        closed: ownerReview ? q.strategy.close : reply.type === 'CT-16',
         questions: /[?？]/.test(reply.message) ? (old?.questions ?? 0) + 1 : 0,
         recent: [
           ...(old?.recent ?? []),
@@ -177,6 +178,9 @@ export function engine({
         q.strategy.state.safety
       )
         reply.card = 'none'
+      const audit = ownerReview ? auditTurn(q.strategy, reply) : null
+      if (ownerReview && !q.strategy.close && reply.type === 'CT-16')
+        reply.type = ({'host-lead':'CT-03',orient:'CT-21',method:'CT-20',boundary:'CT-10'})[q.strategy.engagement] || 'CT-UNKNOWN'
       if (q.strategy.mode === 'end') {
         reply.type = 'CT-16'
         reply.card = 'none'
@@ -191,6 +195,7 @@ export function engine({
       }
       if (
         !reply.urgent &&
+        (!ownerReview || q.strategy.state.questionsDeclined || q.strategy.close) &&
         !q.strategy.allowQuestion &&
         /[?？]/.test(reply.message)
       )
@@ -198,6 +203,7 @@ export function engine({
       const receipt = {
         ...reply,
         strategy: q.strategy,
+        ...(audit ? {audit} : {}),
         variables: [
           ...reply.variables,
           {

@@ -1,3 +1,4 @@
+import EngagementReview from './EngagementReview'
 import { useEffect, useState, useRef } from 'react'
 import { samples } from './syntheticTurns'
 import { sourceCard } from '../domain/sourceCards'
@@ -258,6 +259,7 @@ export default function Lab() {
   return (
     <main className="sheet">
       <h1>대화 엔진 검수실</h1>
+      <EngagementReview/>
       <p>
         검수용 합성 대화만 입력하세요. 실모델 선택은 서버의 승인 범위를
         따릅니다.

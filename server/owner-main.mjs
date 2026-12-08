@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { canUsePaid } from './gateway.mjs'
 import { ledger } from './ledger.mjs'
-import { ownerServer } from './owner-service.mjs'
+import { ownerPlan, ownerServer } from './owner-service.mjs'
 const env = process.env
 let publicOrigin = null
 const dir = join(homedir(), '.bookcafe-private')
@@ -16,7 +16,7 @@ const server = ownerServer({
   origin: () => publicOrigin,
   accounting: db,
   key: env.OPENAI_API_KEY,
-  approved: env.BOOKCAFE_OWNER_STAGE === 'owner-luna-first' && canUsePaid(env),
+  approved: env.BOOKCAFE_OWNER_STAGE === ownerPlan.id && canUsePaid(env),
 })
 server.requestTimeout = 15000
 server.on('close', () => db.close())

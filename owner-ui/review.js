@@ -1,4 +1,4 @@
-import { initial, respond } from '/mock.js'
+import { initial, respond, reviewExport } from '/mock.js'
 const mockModel = '무료 Mock'
 let mockContext = initial()
 const byId = (id) => document.getElementById(id)
@@ -167,6 +167,10 @@ function draw() {
           turn.strategy.skills.join(', '),
       ),
     )
+    if(turn.audit) {
+      info.append(element('p', turn.audit.version + ' · ' + turn.audit.engagement + ' · ' + turn.audit.reason),
+        element('p','모델 원분류 ' + turn.audit.reportedCT + ' · ' + (turn.audit.findings.join(' · ') || '자동 감지된 불일치 없음')))
+    }
     const feedback = element('details')
     feedback.open = !!turn.flag
     const flag = element('input')
@@ -386,4 +390,23 @@ try {
   controls()
 } catch (error) {
   message(error.message)
+}
+
+byId('auditFile').onchange = async event => {
+  const view = byId('auditResult')
+  view.replaceChildren()
+  try {
+    const file = event.target.files[0]
+    if (!file) return
+    if (file.size > 5_000_000) throw Error()
+    const rows = reviewExport(JSON.parse(await file.text()))
+    view.append(element('p', rows.length+'턴 · ENG@1 재분석'))
+    for (const {input,message,audit} of rows) {
+      const row = element('article','','turn')
+      row.append(element('p', input,'own'), element('p',message),
+        element('p', audit.proposed+' 제안 / '+(audit.reportedDS||'기록 없음')+' 보고 · '+audit.reportedCT),
+        element('p',audit.reason), element('p',audit.findings.join(' · ')||'자동 감지된 불일치 없음'))
+      view.append(row)
+    }
+  } catch { view.textContent='검수실에서 내보낸 대화 JSON 파일을 확인해 주세요.' }
 }

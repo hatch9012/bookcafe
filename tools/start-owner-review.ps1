@@ -15,7 +15,7 @@ $env:BOOKCAFE_PAID_APPROVED='no'
 $env:BOOKCAFE_OWNER_STAGE=''
 if($ApprovedManual){
     $env:BOOKCAFE_PAID_APPROVED='yes'
-    $env:BOOKCAFE_OWNER_STAGE='owner-luna-first'
+    $env:BOOKCAFE_OWNER_STAGE='owner-eng-v1'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/bookcafe-key.ps1 -Mode Owner
 }else{
     Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
