@@ -1,3 +1,6 @@
+import { initial, respond } from '/mock.js'
+const mockModel = '무료 Mock'
+let mockContext = initial()
 const byId = (id) => document.getElementById(id)
 const text = (id, value) => {
   byId(id).textContent = value
@@ -45,14 +48,15 @@ function invalidate() {
 }
 function controls() {
   const blocked = busy || !byId('switch').hidden
-  const allowed =
+  const free = model === mockModel
+  const allowed = free ||
     state?.enabled &&
     state.allowed.includes(model) &&
     state.usedCalls < state.totalCalls &&
     state.availableUsd > 0
   byId('submit').disabled =
     blocked || archived || !allowed || !byId('input').value.trim()
-  byId('submit').textContent = state && !state.enabled ? '실제 전송은 예산 승인 후 열립니다' : quote
+  byId('submit').textContent = free ? '무료 메시지 보내기' : state && !state.enabled ? '실제 전송은 예산 승인 후 열립니다' : quote
     ? '견적 확인 · 실제 메시지 전송'
     : '보내기 전 견적 확인'
   byId('input').disabled = blocked || archived
@@ -63,7 +67,7 @@ function controls() {
       'status',
       archived
         ? '저장된 검수 기록 · 읽기 모드'
-        : !state.enabled
+        : free ? '무료 Mock 대화 · 기기 내 응답 및 자동 기록' : !state.enabled
           ? '실제 LLM 검수 · 예산 승인 대기'
           : allowed
             ? '실제 LLM 검수 · 직접 전송 가능'
@@ -71,7 +75,7 @@ function controls() {
     )
     text(
       'meter',
-      state.versions.prompt +
+      (free ? '무료 Mock · 실제 API 0회' : state.versions.prompt) +
         ' · ' +
         state.versions.algorithm +
         ' · ' +
@@ -188,6 +192,7 @@ function draw() {
     )
 }
 function reset() {
+  mockContext = initial()
   session = crypto.randomUUID()
   turns = []
   archived = false
@@ -215,6 +220,7 @@ byId('input').oninput = () => {
 byId('model').onchange = () => {
   invalidate()
   if (turns.length) {
+    byId('carry').disabled = archived || model === mockModel || byId('model').value === mockModel
     byId('switch').hidden = false
   } else model = byId('model').value
   controls()
@@ -244,7 +250,22 @@ byId('compose').onsubmit = async (event) => {
   controls()
   message('')
   try {
-    if (!quote) {
+    if (model === mockModel) {
+      const start = performance.now()
+      const result = respond(input, mockContext, character)
+      mockContext = result.state
+      turns.push({
+        model, character, input, message: result.message, type: result.type,
+        strategy: result.strategy, strategy_id: result.strategy.id, skill_ids: result.strategy.skills,
+        policies: [result.policy], versions: result.versions,
+        elapsed: Math.round(performance.now() - start),
+        usage: {input: 0, output: 0, cached: 0, usd: 0},
+        at: new Date().toISOString(), flag: false, note: ''
+      })
+      saveRecord()
+      byId('input').value = ''
+      draw()
+    } else if (!quote) {
       quote = await api('/quote', {
         model,
         character,
@@ -346,14 +367,16 @@ byId('export').onclick = () => {
 }
 try {
   state = await api('/state')
-  for (const id of state.models) {
+  if (!state.enabled) model = mockModel
+  for (const id of [mockModel, ...state.models]) {
     const opt = element(
       'option',
-      id + (state.allowed.includes(id) ? '' : ' · 별도 승인'),
+      id + (id === mockModel || state.allowed.includes(id) ? '' : ' · 별도 승인'),
     )
     opt.value = id
     byId('model').append(opt)
   }
+  byId('model').value = model
   draw()
   controls()
 } catch (error) {

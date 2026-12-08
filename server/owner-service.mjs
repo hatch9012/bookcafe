@@ -1,3 +1,5 @@
+import { buildSync } from 'esbuild'
+import { fileURLToPath } from 'node:url'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
@@ -30,6 +32,14 @@ const resources = new Map(
     },
   ]),
 )
+const mockBundle = buildSync({
+  stdin: {
+    contents: "export { initial, respond } from './dialogue.ts'",
+    resolveDir: fileURLToPath(new URL('../client/src/domain/', import.meta.url))
+  },
+  bundle: true, format: 'esm', platform: 'browser', write: false,
+})
+resources.set('/mock.js', { mime: 'text/javascript', bytes: mockBundle.outputFiles[0].contents })
 export function ownerServer({
   password,
   origin,
