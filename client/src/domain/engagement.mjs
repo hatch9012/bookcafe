@@ -1,6 +1,6 @@
 import { chooseStrategy } from './strategy.mjs'
 
-export const engagementVersion = 'ENG@1'
+export const engagementVersion = 'ENG@2'
 
 // 대상(특정 질문·주제)과 행위(대화 전체 종료)를 구분한다. 모호한 경계는 열린 상태로 둔다.
 export function ownerChoice(input, prior, questions = 0) {
@@ -31,7 +31,11 @@ export function ownerChoice(input, prior, questions = 0) {
   else if(base.mode==='end' || base.id==='DS-10')
     use('uncertain','대화 전체를 닫을 근거 부족','DS-02',['CS-02'],'normal')
   else if(base.id==='DS-06') eng='host-request'
-  const state={...base.state,strategy:id,engagement:eng}
+  // 부드러운 대화 방식은 모델이 선택한다. 명시적 경계와 종료만 질문을 차단한다.
+  const scopedQuestion = /(?:그|이|그런|개인적인)질문|(?:이유|왜|가족|직장|개인사).*(?:묻지|물어보지)/.test(s)
+  const questionsDeclined = scopedQuestion ? Boolean(prior?.questionsDeclined) : base.state.questionsDeclined
+  allowQuestion = base.state.safety || (!questionsDeclined && eng !== 'end' && !scopedQuestion)
+  const state={...base.state,questionsDeclined,strategy:id,engagement:eng}
   if(['orient','host-lead','method','host-request'].includes(eng)) state.lastContribution='share'
   return {...base,id,skills,mode,allowQuestion,reason,state,engagement:eng,close:eng==='end',
     changes:[...base.changes.filter(c=>!['strategy','lastContribution','engagement'].includes(c.key)),

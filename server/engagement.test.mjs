@@ -26,3 +26,25 @@ test('경계·부정·안전과 명확한 종료를 분리한다',()=>{
   for(const s of ['대화 끝내고 싶어요','이만 갈게요','오늘은 여기까지 할게요'])assert.equal(ownerChoice(s).close,true,s)
   assert.equal(ownerChoice('죽고 싶어, 오늘은 여기까지 할게요').engagement,'safety')
 })
+
+test('특정 이유를 묻지 말라는 경계가 모든 후속 질문 금지로 굳지 않는다',()=>{
+  const scoped=ownerChoice('왜 내렸는지는 묻지 마세요.')
+  assert.equal(scoped.allowQuestion,false)
+  assert.equal(ownerChoice('새 주제로 가요',scoped.state).allowQuestion,true)
+  assert.equal(ownerChoice('질문하지 마세요').state.questionsDeclined,true)
+})
+
+test('실제 요청 크기에 맞춰 최근 대화와 긴 발화 끝의 정정을 유지한다',async()=>{
+  const {fitOwnerContext}=await import('./owner-dialogue.mjs')
+  const payload={input:[{content:JSON.stringify({current:'지금',recent:[],session_summary:'요약'})}]}
+  const recent=Array.from({length:8},(_,i)=>({user:String(i),host:'짧은 답'}))
+  fitOwnerContext(payload,{recent},16000)
+  assert.equal(JSON.parse(payload.input[0].content).recent.length,8)
+  recent.push({user:'가'.repeat(695)+'수정했어요',host:'나'.repeat(700)})
+  fitOwnerContext(payload,{recent},4200)
+  const data=JSON.parse(payload.input[0].content)
+  assert.equal(data.recent.length,1)
+  assert.match(data.recent[0].user,/수정했어요$/)
+  assert.equal(data.current,'지금')
+  assert.ok(Buffer.byteLength(JSON.stringify(payload))+1024<=4200)
+})

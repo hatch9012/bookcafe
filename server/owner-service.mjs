@@ -1,3 +1,4 @@
+import {ownerPersona} from './owner-dialogue.mjs'
 import { buildSync } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
@@ -8,13 +9,13 @@ import { models, versions, ownerPrompt, ownerAlgorithm } from './provider.mjs'
 
 // 단계 ID는 재시작·새 대화·기기 변경 시에도 유지한다.
 export const ownerPlan = Object.freeze({
-  id: 'owner-eng-v1',
-  usd: 0.02,
+  id: 'owner-v04-review',
+  usd: 0.01,
   models: ['gpt-6-luna'],
   cases: ['free'],
   purposes: ['chat'],
-  calls: 6,
-  callsPerModel: 6,
+  calls: 4,
+  callsPerModel: 4,
   inputTokens: 16000,
   outputTokens: 600,
 })
@@ -63,7 +64,7 @@ export function ownerServer({
       enabled: !!service,
       models: Object.keys(models),
       allowed: plan.models,
-      versions: { ...versions, prompt: ownerPrompt, algorithm: ownerAlgorithm },
+      versions: { ...versions, prompt: ownerPrompt, algorithm: ownerAlgorithm, persona: ownerPersona },
       totalCalls: plan.calls,
       usedCalls: totals.stageCalls,
       usedUsd: totals.stageSpent / 1e6,
@@ -161,7 +162,7 @@ export function ownerServer({
       return send(200, {
         result: {
           ...result,
-          versions: { ...result.versions, prompt: ownerPrompt, algorithm: ownerAlgorithm },
+          versions: { ...result.versions, prompt: ownerPrompt, algorithm: ownerAlgorithm, persona: ownerPersona },
         },
         status: status(),
       })

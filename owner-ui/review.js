@@ -400,7 +400,7 @@ byId('auditFile').onchange = async event => {
     if (!file) return
     if (file.size > 5_000_000) throw Error()
     const rows = reviewExport(JSON.parse(await file.text()))
-    view.append(element('p', rows.length+'턴 · ENG@1 재분석'))
+    view.append(element('p', rows.length+'턴 · ENG@2 재분석'))
     for (const {input,message,audit} of rows) {
       const row = element('article','','turn')
       row.append(element('p', input,'own'), element('p',message),

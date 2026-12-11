@@ -1,3 +1,4 @@
+import {fitOwnerContext} from './owner-dialogue.mjs'
 import { ownerChoice, auditTurn } from '../client/src/domain/engagement.mjs'
 import { randomUUID, createHash, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -77,6 +78,7 @@ export function engine({
       payload.max_output_tokens,
       plan.outputTokens,
     )
+    if(ownerReview) fitOwnerContext(payload, state, plan.inputTokens)
     if (Buffer.byteLength(JSON.stringify(payload)) + 1024 > plan.inputTokens)
       throw Error('승인 입력 한도 초과')
     const fp = createHash('sha256')
@@ -128,6 +130,8 @@ export function engine({
       .update(actor + '/' + q.r.model + '/' + q.r.requestId)
       .digest('hex')
     const prior = !ownerReview && accounting.read(actor, q.fp)
+    const retain = text => ownerReview && text.length > 700
+      ? text.slice(0,349) + ' … ' + text.slice(-348) : text.slice(0,700)
     function advance(reply) {
       sessions.set(q.sk, {
         revision: q.revision + 1,
@@ -138,8 +142,8 @@ export function engine({
         questions: /[?？]/.test(reply.message) ? (old?.questions ?? 0) + 1 : 0,
         recent: [
           ...(old?.recent ?? []),
-          { user: q.r.input.slice(0, 700), host: reply.message.slice(0, 700) },
-        ].slice(-4),
+          { user: retain(q.r.input), host: retain(reply.message) },
+        ].slice(ownerReview ? -8 : -4),
       })
     }
     if (prior) {
